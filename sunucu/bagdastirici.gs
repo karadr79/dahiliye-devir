@@ -36,7 +36,7 @@ function depo_() {
   return {
     oku: function (t) { return tum(t).map(function (r) { return nesne(t, r); }); },
     tek: function (t, id) { var n = satir(t, id); return !n ? null : nesne(t, bellek[t] ? bellek[t][n - 2] : sf(t).getRange(n, 1, 1, TABLO[t].length).getValues()[0]); },
-    ekle: function (t, o) { var n = sonSatir(t) + 1; if (n % 50 === 0 || n > 900) { var m = sf(t).getMaxRows(); if (n > m) sf(t).insertRowsAfter(m, 200); } yaz(t, n, o); son[t] = n; },
+    ekle: function (t, o) { var n = sonSatir(t) + 1; var m = sf(t).getMaxRows(); if (n > m) sf(t).insertRowsAfter(m, 200); /* silinen satırlar tabloyu kısaltır */ yaz(t, n, o); son[t] = n; },
     guncelle: function (t, id, o) { var n = satir(t, id); if (!n) throw new Error('kayıt yok'); yaz(t, n, o); },
     temizle: function (t, kos) { var L = this.oku(t); for (var i = L.length - 1; i >= 0; i--) if (kos(L[i])) { sf(t).deleteRow(i + 2); bellek[t].splice(i, 1); son[t] = sonSatir(t) - 1; } }
   };
