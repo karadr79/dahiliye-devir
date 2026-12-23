@@ -263,7 +263,7 @@ var DEVIR = (function () {
         else { k.yer = a.yer; k.rol = rol; k.son = z; if (k.cihazlar.indexOf(ch) < 0) k.cihazlar = (k.cihazlar + ' ' + ch).split(' ').slice(-10).join(' '); depo.guncelle('Kisiler', k.id, k); }
         var j = ort.rast(); depo.temizle('Oturumlar', function (o) { return Number(o.bitis) < n; });
         depo.ekle('Oturumlar', { id: sha(j), kullanici: k.id, rol: rol, yer: a.yer, cihaz: ch, degis: degis, bitis: String(n + AYAR.oturumSaat * 3600000) }); izle(k.id, 'giriş', YERLER[a.yer] + ', ' + ROL[rol] + ', cihaz ' + ch.slice(0, 6));
-        return { jeton: j, ben: { id: k.id, rol: rol, yer: a.yer, degis: degis } };
+        var ben = { id: k.id, rol: rol, yer: a.yer, degis: degis }; return { jeton: j, ben: ben, ozet: degis === '1' ? null : I.ozet(ben) };
       },
       cikis: function (u, a) { depo.temizle('Oturumlar', function (o) { return o.id === sha(a.jeton); }); izle(u.id, 'çıkış'); return {}; },
       sifreBelirle: function (u, a) {

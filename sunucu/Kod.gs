@@ -263,7 +263,7 @@ var DEVIR = (function () {
         else { k.yer = a.yer; k.rol = rol; k.son = z; if (k.cihazlar.indexOf(ch) < 0) k.cihazlar = (k.cihazlar + ' ' + ch).split(' ').slice(-10).join(' '); depo.guncelle('Kisiler', k.id, k); }
         var j = ort.rast(); depo.temizle('Oturumlar', function (o) { return Number(o.bitis) < n; });
         depo.ekle('Oturumlar', { id: sha(j), kullanici: k.id, rol: rol, yer: a.yer, cihaz: ch, degis: degis, bitis: String(n + AYAR.oturumSaat * 3600000) }); izle(k.id, 'giriş', YERLER[a.yer] + ', ' + ROL[rol] + ', cihaz ' + ch.slice(0, 6));
-        return { jeton: j, ben: { id: k.id, rol: rol, yer: a.yer, degis: degis } };
+        var ben = { id: k.id, rol: rol, yer: a.yer, degis: degis }; return { jeton: j, ben: ben, ozet: degis === '1' ? null : I.ozet(ben) };
       },
       cikis: function (u, a) { depo.temizle('Oturumlar', function (o) { return o.id === sha(a.jeton); }); izle(u.id, 'çıkış'); return {}; },
       sifreBelirle: function (u, a) {
@@ -423,18 +423,27 @@ var TABLO = {
 };
 function kitap_() { return SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('DEPO')); }
 function depo_() {
-  var ss = kitap_(), bellek = {}, gen = {}, sf = function (t) { var s = ss.getSheetByName(t); if (!gen[t]) { genislet_(s, t); gen[t] = 1; } return s; };
+  var ss = kitap_(), bellek = {}, yaprak = {}, son = {}, KUCUK = { Ayarlar: 1, Kisiler: 1, Cihazlar: 1, Oturumlar: 1, Devirler: 1 };
+  // Hız için her tablo istek başına en çok bir kez okunur; yazılanlar bellekte de güncellenir.
+  var sf = function (t) { if (!yaprak[t]) { yaprak[t] = ss.getSheetByName(t); genislet_(yaprak[t], t); } return yaprak[t]; };
+  var sonSatir = function (t) { return son[t] || (son[t] = Math.max(1, sf(t).getLastRow())); };
   // Hücreler metin biçimindedir: "=" ile başlayan yazı formüle, "3-1" tarihe dönüşmez.
   var dizi = function (t, o) { return TABLO[t].map(function (k) { return o[k] == null ? '' : String(o[k]); }); };
   var nesne = function (t, r) { var o = {}; TABLO[t].forEach(function (k, i) { o[k] = String(r[i] == null ? '' : r[i]); }); return o; };
-  var satir = function (t, id) { var n = sf(t).getLastRow(); if (n < 2) return 0; var c = sf(t).getRange(2, 1, n - 1, 1).createTextFinder(id).matchEntireCell(true).findNext(); return c ? c.getRow() : 0; };
-  var yaz = function (t, n, o) { sf(t).getRange(n, 1, 1, TABLO[t].length).setNumberFormat('@').setValues([dizi(t, o)]); delete bellek[t]; };
+  var tum = function (t) { if (!bellek[t]) { var n = sonSatir(t); bellek[t] = n < 2 ? [] : sf(t).getRange(2, 1, n - 1, TABLO[t].length).getValues(); } return bellek[t]; };
+  var bulunan = {};
+  var satir = function (t, id) {
+    if (KUCUK[t] || bellek[t]) { var L = tum(t); for (var i = 0; i < L.length; i++) if (String(L[i][0]) === String(id)) return i + 2; return 0; }
+    if (bulunan[t + id]) return bulunan[t + id]; var n = sonSatir(t); if (n < 2) return 0;
+    var c = sf(t).getRange(2, 1, n - 1, 1).createTextFinder(id).matchEntireCell(true).findNext(); return c ? bulunan[t + id] = c.getRow() : 0;
+  };
+  var yaz = function (t, n, o) { var d = dizi(t, o); sf(t).getRange(n, 1, 1, TABLO[t].length).setNumberFormat('@').setValues([d]); if (bellek[t]) bellek[t][n - 2] = d; };
   return {
-    oku: function (t) { if (bellek[t]) return bellek[t].map(function (r) { return nesne(t, r); }); var n = sf(t).getLastRow(); bellek[t] = n < 2 ? [] : sf(t).getRange(2, 1, n - 1, TABLO[t].length).getValues(); return bellek[t].map(function (r) { return nesne(t, r); }); },
-    tek: function (t, id) { var n = satir(t, id); return n ? nesne(t, sf(t).getRange(n, 1, 1, TABLO[t].length).getValues()[0]) : null; },
-    ekle: function (t, o) { var s = sf(t), n = s.getLastRow() + 1; if (n > s.getMaxRows()) s.insertRowsAfter(s.getMaxRows(), 200); yaz(t, n, o); },
+    oku: function (t) { return tum(t).map(function (r) { return nesne(t, r); }); },
+    tek: function (t, id) { var n = satir(t, id); return !n ? null : nesne(t, bellek[t] ? bellek[t][n - 2] : sf(t).getRange(n, 1, 1, TABLO[t].length).getValues()[0]); },
+    ekle: function (t, o) { var n = sonSatir(t) + 1; if (n % 50 === 0 || n > 900) { var m = sf(t).getMaxRows(); if (n > m) sf(t).insertRowsAfter(m, 200); } yaz(t, n, o); son[t] = n; },
     guncelle: function (t, id, o) { var n = satir(t, id); if (!n) throw new Error('kayıt yok'); yaz(t, n, o); },
-    temizle: function (t, kos) { var L = this.oku(t); for (var i = L.length - 1; i >= 0; i--) if (kos(L[i])) sf(t).deleteRow(i + 2); delete bellek[t]; }
+    temizle: function (t, kos) { var L = this.oku(t); for (var i = L.length - 1; i >= 0; i--) if (kos(L[i])) { sf(t).deleteRow(i + 2); bellek[t].splice(i, 1); son[t] = sonSatir(t) - 1; } }
   };
 }
 // Yeni sürümde eklenen sütunları eski tabloya sona ekler; var olan kayıtlar değişmez.
