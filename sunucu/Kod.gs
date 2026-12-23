@@ -60,7 +60,7 @@ var DEVIR = (function () {
     { id: 's_kanama', r: 'S', g: G1, ad: 'Son 48 saatte kanadı, şu an stabil', n: '' },
     { id: 's_hava', r: 'S', g: G5, kat: '4', ad: 'Ekstübasyon sonrası, stabil', n: '' }
   ];
-  var ROL = { asistan: 'Asistan / rotasyoner', intern: 'İntern', hoca: 'Öğretim üyesi / uzman', yonetici: 'Yönetici' };
+  var ROL = { asistan: 'Asistan / Rotasyoner', intern: 'İntern', hoca: 'Öğretim Üyesi / Uzman', yonetici: 'Yönetici' };
   var YERLER = { '1': 'Onkoloji', '2': 'Dahiliye', '3': 'Yan dallar', '4': 'Dahiliye YBÜ', diger: 'Diğer' };
 
   /* ---- yardımcılar ---- */
