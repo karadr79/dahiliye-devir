@@ -56,7 +56,7 @@ var DEVIR = (function () {
     { id: 's_inf', r: 'S', g: G4, ad: 'Stabil, protokole uygun riskli infüzyon', n: 'İnsülin, heparin, potasyum, opioid veya sedatif' },
     { id: 's_ybu', r: 'S', g: G4, ad: 'Son 24 saatte yoğun bakımdan çıktı, stabil', n: '' },
     { id: 's_yeni', r: 'S', g: G4, ad: 'Tanısı veya tedavi planı netleşmemiş, stabil', n: '' },
-    { id: 's_islem', r: 'S', g: G4, ad: 'Yüksek riskli girişim sonrası, stabil', n: 'Böbrek veya karaciğer biyopsisi, sfinkterotomili ERCP, yüksek riskli polipektomi. Tanısal endoskopi ve rutin mukozal biyopsi sayılmaz' },
+    { id: 's_islem', r: 'S', g: G4, ad: 'Yüksek riskli girişim sonrası, stabil', n: 'Böbrek veya karaciğer biyopsisi, polipektomi, EMR/ESD, sfinkterotomili ERCP, dilatasyon, varis tedavisi, PEG, EUS ile örnekleme. Tanısal endoskopi ve rutin mukozal biyopsi sayılmaz' },
     { id: 's_kanama', r: 'S', g: G1, ad: 'Son 48 saatte kanadı, şu an stabil', n: '' },
     { id: 's_hava', r: 'S', g: G5, kat: '4', ad: 'Ekstübasyon sonrası, stabil', n: '' }
   ];

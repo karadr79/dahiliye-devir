@@ -54,3 +54,7 @@ E. AYARLAR (cekirdek.js, AYAR)
 
 YÖNETİCİ ŞİFRESİ UNUTULURSA
  Apps Script'te "sifreYenile" işlevini seçip Çalıştır'a basın; günlükte yeni tek kullanımlık şifre yazar.
+
+BİLİMSEL BAŞVURU
+ Metin ve kaynaklar basvuru.js dosyasındadır. Ölçüt listeleri cekirdek.js'den okunur, ayrıca yazılmaz.
+ Kılavuz güncellendiğinde metni, GOZDEN tarihini ve kaynakçayı birlikte güncelleyin.
