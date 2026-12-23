@@ -13,12 +13,12 @@ var TABLO = {
   Girdiler: ['zaman', 'kisi', 'yer', 'devir', 'kat', 'vardiya', 'oda', 'bas', 'renk', 'icerik'],
   Devirler: ['id', 'gun', 'kat', 'vardiya', 'durum', 'acan', 'acilis', 'gonderen', 'gonderenCihaz', 'gonderim', 'zamaninda', 'gerekce', 'kirmiziYok', 'alan', 'alanCihaz', 'teslim', 'tekrar', 'degerlendirme', 'eksikNot', 'k', 's', 'y', 'puan'],
   Icerik: ['id', 'j1', 'j2', 'j3'],
-  Hastalar: ['devir', 'gun', 'kat', 'vardiya', 'oda', 'bas', 'yas', 'yatis', 'renk', 'bayraklar', 'tani', 'ta', 'nabiz', 'solunum', 'news2', 'spo2', 'ates', 'durum', 'isler', 'eger', 'alerji', 'haber', 'cikti', 'yazan', 'puan', 'eksik'],
+  Hastalar: ['devir', 'gun', 'kat', 'vardiya', 'oda', 'bas', 'yas', 'yatis', 'renk', 'bayraklar', 'tani', 'ta', 'nabiz', 'solunum', 'news2', 'spo2', 'ates', 'durum', 'isler', 'eger', 'alerji', 'haber', 'cikti', 'yazan', 'puan', 'eksik', 'sari', 'lab', 'ivedi', 'kapatma'],
   Kayitlar: ['zaman', 'kullanici', 'islem', 'hedef']
 };
 function kitap_() { return SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('DEPO')); }
 function depo_() {
-  var ss = kitap_(), bellek = {}, sf = function (t) { return ss.getSheetByName(t); };
+  var ss = kitap_(), bellek = {}, gen = {}, sf = function (t) { var s = ss.getSheetByName(t); if (!gen[t]) { genislet_(s, t); gen[t] = 1; } return s; };
   // Hücreler metin biçimindedir: "=" ile başlayan yazı formüle, "3-1" tarihe dönüşmez.
   var dizi = function (t, o) { return TABLO[t].map(function (k) { return o[k] == null ? '' : String(o[k]); }); };
   var nesne = function (t, r) { var o = {}; TABLO[t].forEach(function (k, i) { o[k] = String(r[i] == null ? '' : r[i]); }); return o; };
@@ -31,6 +31,11 @@ function depo_() {
     guncelle: function (t, id, o) { var n = satir(t, id); if (!n) throw new Error('kayıt yok'); yaz(t, n, o); },
     temizle: function (t, kos) { var L = this.oku(t); for (var i = L.length - 1; i >= 0; i--) if (kos(L[i])) sf(t).deleteRow(i + 2); delete bellek[t]; }
   };
+}
+// Yeni sürümde eklenen sütunları eski tabloya sona ekler; var olan kayıtlar değişmez.
+function genislet_(s, t) {
+  var n = TABLO[t].length; if (t !== 'Hastalar') return; if (s.getMaxColumns() < n) s.insertColumnsAfter(s.getMaxColumns(), n - s.getMaxColumns());
+  if (s.getLastColumn() < n) s.getRange(1, 1, 1, n).setValues([TABLO[t]]).setFontWeight('bold');
 }
 function motor_() { return DEVIR.kur(depo_(), { simdi: function () { return Date.now(); }, rast: function () { return DEVIR.sha(Utilities.getUuid() + Utilities.getUuid()); } }); }
 function doPost(e) {
@@ -48,7 +53,7 @@ function kurulum() {
   var p = PropertiesService.getScriptProperties();
   if (p.getProperty('DEPO')) { Logger.log('Depo zaten kurulu: ' + kitap_().getUrl()); return; }
   var ss = SpreadsheetApp.create('Dahiliye Devir - KAYIT DEPOSU (paylaşmayın)'), ilk = ss.getSheets()[0];
-  Object.keys(TABLO).forEach(function (t) { var s = ss.insertSheet(t); s.getRange(1, 1, 1, TABLO[t].length).setValues([TABLO[t]]).setFontWeight('bold'); s.setFrozenRows(1); });
+  Object.keys(TABLO).forEach(function (t) { var s = ss.insertSheet(t); genislet_(s, t); s.getRange(1, 1, 1, TABLO[t].length).setValues([TABLO[t]]).setFontWeight('bold'); s.setFrozenRows(1); });
   ss.deleteSheet(ilk); p.setProperty('DEPO', ss.getId());
   var g = motor_().ilkKurulum(EKIP_SIFRESI);
   Logger.log('Kayıt deposu: ' + ss.getUrl()); Logger.log('Tek kullanımlık yönetici şifresi: ' + g + '  (ilk girişte kendi şifrenizi belirleyin)');

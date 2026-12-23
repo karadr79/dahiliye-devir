@@ -13,26 +13,52 @@ var DEVIR = (function () {
   // Bu saatten sonra gönderilen devir "geç" sayılır. (30 dakika pay bırakılmıştır.)
   var AYAR = { aksamSon: '17:30', sabahSon: '08:30', haftaSonuAksam: false, oturumSaat: 12, asistanArsivGun: 7 };
 
-  // Kırmızı bayraklar: biri bile işaretliyse hasta KIRMIZI olur, renk düşürülemez.
+  /* Ölçütler. r: 'K' = acil değerlendirme veya müdahale gerektirir, 'S' = stabil ama yakın izlem gerektirir.
+     oto: girilen değerlerden kendiliğinden işaretlenir. ivedi: hekim değerlendirmesi yazılmazsa hasta kırmızı kalır.
+     Sayısal eşikler ve renkler kurum içinde onaylanmalıdır. */
+  var G1 = 'Solunum ve dolaşım', G2 = 'Enfeksiyon ve nöroloji', G3 = 'Böbrek, metabolizma, karın', G4 = 'Genel durum ve destek', G5 = 'Bu kata özgü';
   var BAYRAK = [
-    { id: 'solunum', g: 'Alarm bulgusu', ad: 'Solunum sıkıntısı veya artan oksijen ihtiyacı', n: 'Solunum ≤ 8 veya ≥ 25/dk, SpO₂ ≤ %91 (hedefi %88-92 olan hastada < %88 ya da oksijenle ≥ %97)' },
-    { id: 'dolasim', g: 'Alarm bulgusu', ad: 'Dolaşım bozukluğu', n: 'Sistolik ≤ 90 veya ≥ 220 mmHg ya da bazale göre belirgin düşüş, nabız ≤ 40 veya ≥ 131/dk' },
-    { id: 'bilinc', g: 'Alarm bulgusu', ad: 'Bilinç değişikliği, nöbet veya yeni nörolojik defisit', n: 'Yeni konfüzyon, uykuya meyil, uyandırılamama' },
-    { id: 'sepsis', g: 'Alarm bulgusu', ad: 'Sepsis şüphesi veya nötropenik ateş', n: 'Ateşle titreme veya hipotansiyon; ateş ≤ 35 °C. Nötropenide tek ölçüm ≥ 38,3 °C ya da 1 saat süren ≥ 38,0 °C' },
-    { id: 'kanama', g: 'Alarm bulgusu', ad: 'Aktif kanama', n: 'Hematemez, melena, hemoptizi; Hb’de hızlı düşüş' },
-    { id: 'gogus', g: 'Alarm bulgusu', ad: 'Göğüs ağrısı, senkop veya yeni ritim bozukluğu', n: '' },
-    { id: 'idrar', g: 'Alarm bulgusu', ad: 'İdrar azalması veya acil elektrolit sorunu', n: 'İdrar 6 saattir < 0,5 mL/kg/saat, K⁺ < 3,0 veya ≥ 6,0 mmol/L (düzenli diyaliz hastasında ≥ 6,5) ya da EKG değişikliği; nörolojik belirtili Na⁺ bozukluğu' },
-    { id: 'seker', g: 'Alarm bulgusu', ad: 'Hipoglisemi veya diyabet acili', n: 'Şeker < 70 mg/dL ya da yüksek şekerle kusma, hızlı solunum, bilinç değişikliği' },
-    { id: 'news', oto: true, g: 'Alarm bulgusu', ad: 'NEWS2 toplamı ≥ 5', n: 'Vital bulgulardan kendiliğinden hesaplanır' },
-    { id: 'endise', g: 'Alarm bulgusu', ad: '“Bu hasta iyi değil” endişesi', n: 'Hekim, hemşire veya yakını endişeli' },
-    { id: 'destek', g: 'Çok riskli hasta', ad: 'Vazopresör, ventilatör veya sürekli diyaliz', n: 'İnvaziv ya da noninvaziv solunum desteği dahil' },
-    { id: 'ybu', g: 'Çok riskli hasta', ad: 'Yoğun bakım adayı veya son 24 saatte yoğun bakımdan çıkan', n: '' },
-    { id: 'infuzyon', g: 'Çok riskli hasta', ad: 'Riskli infüzyon alıyor', n: 'İnsülin, potasyum, opioid veya sedatif' },
-    { id: 'yeni', g: 'Çok riskli hasta', ad: 'Son 12 saatte yatan, tanısı veya planı netleşmemiş', n: '' },
-    { id: 'onko', g: 'Bu kata özgü', kat: '1', ad: 'Tümör lizis, hiperkalsemi, spinal kord basısı, vena kava superior sendromu veya kemoterapi reaksiyonu', n: '' },
-    { id: 'gis', g: 'Bu kata özgü', kat: '2', ad: 'Karaciğer yetmezliği, ensefalopati veya son 48 saatte kanama', n: '' },
-    { id: 'islem', g: 'Bu kata özgü', kat: '3', ad: 'Son 24 saatte biyopsi veya girişimsel endoskopi ya da acil diyaliz gereksinimi', n: 'ERCP, polipektomi, bant ligasyonu, skleroterapi, PEG gibi. Tanısal endoskopi tek başına kırmızı yapmaz' },
-    { id: 'hava', g: 'Bu kata özgü', kat: '4', ad: 'Zor hava yolu, bugün ekstübasyon veya artan destek ihtiyacı', n: '' }
+    { id: 'solunum', r: 'K', g: G1, ad: 'Solunum yetmezliği veya belirgin solunum sıkıntısı', n: 'Solunum ≤ 8 veya ≥ 25/dk; SpO₂ ≤ %91 (Ölçek 2’de < %88 ya da oksijenle ≥ %97); yardımcı kas kullanımı, hızla artan O₂ ihtiyacı, akut pulmoner ödem' },
+    { id: 'havayolu', r: 'K', g: G1, ad: 'Anafilaksi veya tehdit altındaki hava yolu', n: 'Larengeal ödem, hava yolunu tehdit eden anjiyoödem, stridor' },
+    { id: 'dolasim', r: 'K', g: G1, ad: 'Dolaşım bozukluğu', n: 'Sistolik ≤ 90 veya ≥ 220 mmHg, bazale göre ≥ 40 mmHg düşüş, OAB < 65 mmHg; nabız ≤ 40 veya ≥ 131/dk; hemodinamiyi bozan bradikardi/taşikardi; akut hedef organ hasarı düşündüren hipertansiyon' },
+    { id: 'perfuzyon', r: 'K', g: G1, ad: 'Hipoperfüzyon', n: 'Laktat ≥ 4 mmol/L veya klinik hipoperfüzyonla birlikte yükselen laktat' },
+    { id: 'gogus', r: 'K', g: G1, ad: 'Akut koroner sendrom düşündüren göğüs ağrısı, yüksek riskli senkop, ciddi aritmi', n: 'Yeni gelişen semptomatik aritmi dahil' },
+    { id: 'pe', r: 'K', g: G1, ad: 'Akut pulmoner emboli şüphesi', n: 'Solunumsal veya hemodinamik etkilenmeyle birlikte' },
+    { id: 'kanama', r: 'K', g: G1, ad: 'Klinik olarak anlamlı aktif kanama', n: 'Hemodinamik etkilenme veya açıklanamayan hızlı Hb düşüşü dahil' },
+    { id: 'sepsis', r: 'K', g: G2, ad: 'Sepsis şüphesi', n: 'Enfeksiyon şüphesiyle yeni organ disfonksiyonu veya hipoperfüzyon; ateş ≤ 35 °C' },
+    { id: 'fn', r: 'K', g: G2, ad: 'Nötropenik ateş veya nötropenik sepsis şüphesi', n: 'Nötrofil < 500/mm³ ya da 48 saatte bu düzeye inmesi bekleniyor; tek ölçüm ≥ 38,3 °C ya da 1 saat ≥ 38,0 °C. Sepsis şüphesinde ateş beklenmez' },
+    { id: 'bilinc', r: 'K', g: G2, ad: 'Yeni bilinç değişikliği, nöbet veya nörolojik defisit', n: 'Yeni konfüzyon, uykuya meyil, GKS’de bazale göre ≥ 2 puan düşüş. Kronik ve değişmeyen durum sayılmaz' },
+    { id: 'idrar', r: 'K', g: G3, ad: 'Yeni gelişen anüri veya komplikasyonlu oligüri', n: 'Klinik kötüleşme ya da komplikasyon eşlik ediyorsa. Kronik anürik diyaliz hastası sayılmaz' },
+    { id: 'elektrolit', r: 'K', g: G3, ad: 'Kritik elektrolit bozukluğu', n: 'K⁺ ≤ 2,5 veya ≥ 6,0 (kronik hemodiyalizde ≥ 6,5); Na⁺ < 120 veya ≥ 160 mmol/L; düzeltilmiş Ca ≥ 14 mg/dL. EKG değişikliği, tetani, nöbet, ciddi nörolojik bulgu, kas güçsüzlüğü veya hemodinamik bozulma varsa sayıya bakılmaz' },
+    { id: 'asidoz', r: 'K', g: G3, ad: 'Ağır metabolik asidoz', n: 'pH ≤ 7,20 veya hızla derinleşen asidoz' },
+    { id: 'nefro', r: 'K', g: G3, ad: 'Nefrolojik acil / acil diyaliz endikasyonu', n: 'Refrakter hiperkalemi veya asidoz, dirençli pulmoner ödem, üremik ensefalopati veya perikardit' },
+    { id: 'seker', r: 'K', g: G3, ad: 'Ciddi hipoglisemi, DKA veya HHD şüphesi', n: 'Şeker < 54 mg/dL, bilinç değişikliği, tekrarlayan veya dirençli hipoglisemi' },
+    { id: 'endokrin', r: 'K', g: G3, ad: 'Adrenal kriz, tiroid fırtınası veya miksödem koması şüphesi', n: '' },
+    { id: 'batin', r: 'K', g: G3, ad: 'Akut batın', n: 'Periton irritasyonu, perforasyon veya mezenter iskemi şüphesi' },
+    { id: 'news', r: 'K', oto: true, g: G4, ad: 'NEWS2 toplamı ≥ 7', n: '' },
+    { id: 'ivedi', r: 'K', oto: true, g: G4, ad: 'İvedi hekim değerlendirmesi henüz yazılmadı', n: '' },
+    { id: 'destek', r: 'K', g: G4, ad: 'Organ desteği alıyor', n: 'Vazopresör, inotrop, invaziv ventilasyon, akut solunum yetmezliği için NIV veya yüksek akım, sürekli diyaliz. Kronik ev tipi CPAP/BiPAP sayılmaz' },
+    { id: 'ybu', r: 'K', g: G4, ad: 'Yoğun bakım endikasyonu var veya yatak bekliyor', n: '' },
+    { id: 'komp', r: 'K', g: G4, ad: 'Girişim veya riskli infüzyon komplikasyonu', n: 'Kanama, perforasyon, pankreatit; infüzyonda instabilite, solunum depresyonu veya gerekli izlemin sağlanamaması' },
+    { id: 'kotu', r: 'K', g: G4, ad: 'Hızla kötüleşen klinik tablo', n: 'Vital bulgular henüz eşiğe ulaşmamış olsa da' },
+    { id: 'endise', r: 'K', g: G4, ad: '“Bu hasta iyi değil” endişesi', n: 'Hekim, hemşire veya yakını endişeli' },
+    { id: 'onko', r: 'K', g: G5, kat: '1', ad: 'Onkolojik acil', n: 'Klinik tümör lizis, ağır veya semptomatik hiperkalsemi, spinal kord basısı şüphesi, solunumsal/nörolojik etkilenmeli VKSS, ciddi infüzyon reaksiyonu, hiperviskozite, lökostaz' },
+    { id: 'gis', r: 'K', g: G5, kat: '2', ad: 'Akut karaciğer yetmezliği, ilerleyen ensefalopati veya ciddi GİS kanaması', n: 'Yeni ya da ilerleyen hepatik ensefalopati; aktif veya tekrarlayan kanama' },
+    { id: 'hava', r: 'K', g: G5, kat: '4', ad: 'Artan organ desteği, yeniden entübasyon riski veya ekstübasyon sonrası solunum sıkıntısı', n: '' },
+
+    { id: 's_news', r: 'S', oto: true, ivedi: true, g: G4, ad: 'NEWS2 toplamı 5-6', n: '' },
+    { id: 's_khd', r: 'S', oto: true, ivedi: true, g: G3, ad: 'Kronik hemodiyalizde K⁺ 6,0-6,4 mmol/L', n: '' },
+    { id: 's_seker', r: 'S', oto: true, g: G3, ad: 'Hipoglisemi (54-69 mg/dL): protokolü hemen başlatın', n: '' },
+    { id: 's_hb', r: 'S', oto: true, g: G1, ad: 'Hb’de ≥ 2 g/dL düşüş: ayrıca değerlendirin', n: '' },
+    { id: 's_elek', r: 'S', g: G3, ad: 'Yakın izlem gerektiren elektrolit bozukluğu', n: 'K⁺ > 2,5 ve < 3,0 ya da 5,5-5,9; Na⁺ 120-124 veya 150-159 mmol/L; düzeltilmiş Ca 12 - < 14 mg/dL; asemptomatik belirgin hipokalsemi' },
+    { id: 's_ates', r: 'S', g: G2, ad: 'Ateş veya titreme, organ disfonksiyonu yok', n: 'Ateş ≥ 38,0 °C' },
+    { id: 's_idrar', r: 'S', g: G3, ad: 'İzole oligüri', n: 'En az 6 saattir < 0,5 mL/kg/saat; akut böbrek hasarı açısından erken uyarıdır' },
+    { id: 's_inf', r: 'S', g: G4, ad: 'Stabil, protokole uygun riskli infüzyon', n: 'İnsülin, heparin, potasyum, opioid veya sedatif' },
+    { id: 's_ybu', r: 'S', g: G4, ad: 'Son 24 saatte yoğun bakımdan çıktı, stabil', n: '' },
+    { id: 's_yeni', r: 'S', g: G4, ad: 'Tanısı veya tedavi planı netleşmemiş, stabil', n: '' },
+    { id: 's_islem', r: 'S', g: G4, ad: 'Yüksek riskli girişim sonrası, stabil', n: 'Böbrek veya karaciğer biyopsisi, sfinkterotomili ERCP, yüksek riskli polipektomi. Tanısal endoskopi ve rutin mukozal biyopsi sayılmaz' },
+    { id: 's_kanama', r: 'S', g: G1, ad: 'Son 48 saatte kanadı, şu an stabil', n: '' },
+    { id: 's_hava', r: 'S', g: G5, kat: '4', ad: 'Ekstübasyon sonrası, stabil', n: '' }
   ];
   var ROL = { asistan: 'Asistan / rotasyoner', intern: 'İntern', hoca: 'Öğretim üyesi / uzman', yonetici: 'Yönetici' };
   var YERLER = { '1': 'Onkoloji', '2': 'Dahiliye', '3': 'Yan dallar', '4': 'Dahiliye YBÜ', diger: 'Diğer' };
@@ -77,6 +103,7 @@ var DEVIR = (function () {
 
   /* ---- NEWS2 (Royal College of Physicians, 2017) ----
      Eksik ölçüm varsa toplam en az değerdir. Gebede ve 16 yaş altında kullanılmaz. */
+  var KRONIK = 'Kronik konfüzyon, bazalinde';
   function oksijen(v) { var o = String(v.o2 || '').trim().toLocaleLowerCase('tr'); return !o ? null : !/^(yok|oda|hava|almıyor|0$|-$)/.test(o); }
   function news(v) {
     var p = 0, uc = false, e = [], n = 0, ek = function (ad, x, f) { if (x == null) { e.push(ad); return; } var k = f(x); n++; p += k; if (k === 3) uc = true; }, o = oksijen(v);
@@ -87,28 +114,42 @@ var DEVIR = (function () {
     ek('oksijen', o, function (x) { return x ? 2 : 0; });
     ek('TA', sayi(v.ta), function (x) { return x <= 90 ? 3 : x <= 100 ? 2 : x <= 110 ? 1 : x <= 219 ? 0 : 3; });
     ek('nabız', sayi(v.nabiz), function (x) { return x <= 40 ? 3 : x <= 50 ? 1 : x <= 90 ? 0 : x <= 110 ? 1 : x <= 130 ? 2 : 3; });
-    ek('bilinç', v.bilinc || null, function (x) { return x === 'Uyanık' ? 0 : 3; });
+    ek('bilinç', v.bilinc || null, function (x) { return x === 'Uyanık' || x === KRONIK ? 0 : 3; });
     ek('ateş', sayi(v.ates), function (x) { return x <= 35 ? 3 : x <= 36 ? 1 : x <= 38 ? 0 : x <= 39 ? 1 : 2; });
     return n ? { puan: p, uc: uc, eksik: e } : null;
   }
 
   /* ---- hasta kuralları ---- */
-  function vitalBayrak(v) {
-    var b = [], ss = sayi(v.ss), sp = sayi(v.spo2), ta = sayi(v.ta), nb = sayi(v.nabiz), at = sayi(v.ates), sk = sayi(v.seker);
-    if (ss != null && (ss <= 8 || ss >= 25) || sp != null && (v.hiperkapni ? sp < 88 || sp >= 97 && oksijen(v) : sp <= 91)) b.push('solunum');
-    if (ta != null && (ta <= 90 || ta >= 220) || nb != null && (nb <= 40 || nb >= 131)) b.push('dolasim');
-    if (v.bilinc && v.bilinc !== 'Uyanık') b.push('bilinc');
-    if (at != null && at <= 35) b.push('sepsis');
-    if (sk != null && sk < 70) b.push('seker');
-    var nw = news(v); if (nw && nw.puan >= 5) b.push('news');
+  function oab(v) { var m = /^\s*(\d{2,3})\s*[\/\-]\s*(\d{2,3})/.exec(String(v.ta || '')); return m ? Math.round((+m[1] + 2 * +m[2]) / 3) : null; }
+  // Girilen vital ve laboratuvar değerlerinden çıkan ölçütler. Girilmeyen değer normal sayılmaz; yalnızca ölçüt üretmez.
+  function otoBayrak(h) {
+    var v = h.vital || {}, l = h.lab || {}, b = [], ss = sayi(v.ss), sp = sayi(v.spo2), ta = sayi(v.ta), bz = sayi(v.bazalTa), nb = sayi(v.nabiz), at = sayi(v.ates), sk = sayi(v.seker), m = oab(v);
+    var k = sayi(l.k), na = sayi(l.na), ca = sayi(l.ca), ph = sayi(l.ph), lk = sayi(l.laktat), hb = sayi(l.hb), hb0 = sayi(l.hb0), hd = h.diyaliz === true, ek = function (x) { if (b.indexOf(x) < 0) b.push(x); };
+    if (ss != null && (ss <= 8 || ss >= 25) || sp != null && (v.hiperkapni ? sp < 88 || sp >= 97 && oksijen(v) : sp <= 91)) ek('solunum');
+    if (ta != null && (ta <= 90 || ta >= 220 || bz != null && bz - ta >= 40) || m != null && m < 65 || nb != null && (nb <= 40 || nb >= 131)) ek('dolasim');
+    if (v.bilinc && v.bilinc !== 'Uyanık' && v.bilinc !== KRONIK) ek('bilinc');
+    if (at != null && at <= 35) ek('sepsis'); else if (at != null && at >= 38) ek('s_ates');
+    if (sk != null && sk < 54) ek('seker'); else if (sk != null && sk < 70) ek('s_seker');
+    if (lk != null && lk >= 4) ek('perfuzyon'); if (ph != null && ph <= 7.2) ek('asidoz');
+    if (k != null) { if (k <= 2.5 || k >= (hd ? 6.5 : 6)) ek('elektrolit'); else if (hd && k >= 6) ek('s_khd'); else if (k < 3 || !hd && k >= 5.5) ek('s_elek'); }
+    if (na != null) { if (na < 120 || na >= 160) ek('elektrolit'); else if (na < 125 || na >= 150) ek('s_elek'); }
+    if (ca != null) { if (ca >= 14) ek('elektrolit'); else if (ca >= 12) ek('s_elek'); }
+    if (hb != null && hb0 != null && hb0 - hb >= 1.999) ek('s_hb');
+    var nw = news(v); if (nw && nw.puan >= 7) ek('news'); else if (nw && nw.puan >= 5) ek('s_news');
     return b;
   }
-  function tumBayrak(h) {
-    var s = {}; (h.bayrak || []).filter(function (x) { return x !== 'news'; }).concat(vitalBayrak(h.vital || {})).forEach(function (x) { s[x] = 1; });
-    return BAYRAK.filter(function (b) { return s[b.id]; }).map(function (b) { return b.id; });
+  function vitalBayrak(v) { return otoBayrak({ vital: v }); }
+  function secili(h) { var s = {}, o = {}; BAYRAK.forEach(function (b) { o[b.id] = b; }); (h.bayrak || []).filter(function (x) { return o[x] && !o[x].oto; }).concat(otoBayrak(h)).forEach(function (x) { s[x] = 1; }); if (h.zorHava) s.zorHava = 1; return s; }
+  function sariBayrak(h) { var s = secili(h); return BAYRAK.filter(function (b) { return b.r === 'S' && s[b.id]; }).map(function (b) { return b.id; }); }
+  function ivediGerek(h) { var s = secili(h); return BAYRAK.some(function (b) { return b.ivedi && s[b.id]; }); }
+  function tumBayrak(h) { // kırmızı ölçütler
+    var s = secili(h); if (ivediGerek(h) && metin(h.ivedi).length < 8) s.ivedi = 1;
+    return BAYRAK.filter(function (b) { return b.r === 'K' && s[b.id]; }).map(function (b) { return b.id; });
   }
   function taramaTamam(h) { return tumBayrak(h).length > 0 || h.bayrakYok === true; }
-  function renk(h) { return tumBayrak(h).length ? 'K' : h.renk === 'S' ? 'S' : h.renk === 'Y' ? 'Y' : ''; }
+  // Yalnızca 'ivedi' yüzünden kırmızı olan hasta, değerlendirme yazılınca sarıya iner.
+  function renk(h) { return tumBayrak(h).length ? 'K' : sariBayrak(h).length || h.zorHava || h.renk === 'S' ? 'S' : h.renk === 'Y' ? 'Y' : ''; }
+  function kapatmaGerek(h) { return (h.onceki === 'K' || h.kirmiziydi === true) && renk(h) !== 'K' && !h.cikti; }
   // Eksikler: k = kırmızı hastada gönderimi durduran kritik alan
   function eksikler(h) {
     var r = renk(h), v = h.vital || {}, e = [], ek = function (k, ad) { e.push({ k: k, ad: ad }); };
@@ -122,6 +163,7 @@ var DEVIR = (function () {
     if (r !== 'Y' && !isler.length) ek(r === 'K' ? 1 : 0, 'yapılacak iş');
     if (r !== 'Y' && isler.length && !isler.some(function (x) { return x.s; })) ek(0, 'yapılacak işin saati');
     if (!eger.length) ek(r === 'K' ? 1 : 0, '“ne olursa, ne yapılacak”');
+    if (r === 'S' && !news(v)) ek(0, 'vital bulgular (girilmedi, normal sayılmaz)');
     if (r === 'K') {
       if (!v.saat || !v.ta || !v.nabiz || !v.spo2 || !v.ss) ek(1, 'son vital bulgular ve saati');
       var nw = news(v); if (nw && nw.eksik.length) ek(0, 'NEWS2 için ' + nw.eksik.join(', '));
@@ -131,7 +173,8 @@ var DEVIR = (function () {
     }
     return e;
   }
-  var ALAN = { K: 12, S: 8, Y: 6 };
+  function labYazi(h) { var l = h.lab || {}; return [['K⁺', l.k], ['Na⁺', l.na], ['Ca', l.ca], ['Hb', l.hb && l.hb0 ? l.hb0 + ' → ' + l.hb : l.hb], ['pH', l.ph], ['Laktat', l.laktat]].filter(function (x) { return x[1]; }).map(function (x) { return x[0] + ' ' + x[1]; }).join(', '); }
+  var ALAN = { K: 12, S: 9, Y: 6 };
   function hastaPuan(h) { var r = renk(h) || 'Y'; return Math.max(0, Math.round(100 * (1 - eksikler(h).length / ALAN[r]))); }
   function devirPuan(L) {
     var t = 0, a = 0, g = { K: 3, S: 2, Y: 1 };
@@ -144,21 +187,23 @@ var DEVIR = (function () {
     return b;
   }
   function temizle(h, kat) {
-    var v = h.vital || {}, id = {}; BAYRAK.forEach(function (b) { if (!b.oto && (!b.kat || b.kat === kat)) id[b.id] = 1; });
+    var v = h.vital || {}, l = h.lab || {}, id = {}; BAYRAK.forEach(function (b) { if (!b.oto && (!b.kat || b.kat === kat)) id[b.id] = 1; });
     var bas = basTemizle(h.bas);
     var o = {
       hid: metin(h.hid, 40), sur: h.sur | 0, oda: metin(h.oda, 12), bas: bas, yas: metin(h.yas, 3).replace(/\D/g, ''),
       yatis: /^\d{4}-\d\d-\d\d$/.test(h.yatis || '') ? h.yatis : '', tani: metin(h.tani, 200),
-      bayrak: (h.bayrak || []).filter(function (x) { return id[x]; }), bayrakYok: h.bayrakYok === true, renk: h.renk === 'S' || h.renk === 'Y' ? h.renk : '',
-      vital: { saat: metin(v.saat, 5), ta: metin(v.ta, 7), nabiz: metin(v.nabiz, 4), ss: metin(v.ss, 3), spo2: metin(v.spo2, 4), o2: metin(v.o2, 20), ates: metin(v.ates, 5), seker: metin(v.seker, 5), bilinc: metin(v.bilinc, 20), hiperkapni: v.hiperkapni === true },
+      bayrak: (h.bayrak || []).filter(function (x) { return id[x]; }), bayrakYok: h.bayrakYok === true, ivedi: metin(h.ivedi, 200), kapatma: metin(h.kapatma, 200), diyaliz: h.diyaliz === true, zorHava: h.zorHava === true,
+      lab: { saat: metin(l.saat, 5), k: metin(l.k, 5), na: metin(l.na, 5), ca: metin(l.ca, 5), hb: metin(l.hb, 5), hb0: metin(l.hb0, 5), ph: metin(l.ph, 5), laktat: metin(l.laktat, 5) }, renk: h.renk === 'S' || h.renk === 'Y' ? h.renk : '',
+      vital: { saat: metin(v.saat, 5), ta: metin(v.ta, 7), nabiz: metin(v.nabiz, 4), ss: metin(v.ss, 3), spo2: metin(v.spo2, 4), o2: metin(v.o2, 20), ates: metin(v.ates, 5), seker: metin(v.seker, 5), bilinc: metin(v.bilinc, 30), bazalTa: metin(v.bazalTa, 4), hiperkapni: v.hiperkapni === true },
       durum: metin(h.durum, 600), haber: metin(h.haber, 120), alerji: metin(h.alerji, 200),
       isler: (h.isler || []).slice(0, 8).map(function (x) { return { s: metin(x.s, 5), is: metin(x.is, 160) }; }).filter(function (x) { return x.is; }),
       eger: (h.eger || []).slice(0, 6).map(function (x) { return { e: metin(x.e, 120), y: metin(x.y, 160) }; }).filter(function (x) { return x.e || x.y; }),
       yatakBasi: h.yatakBasi === true, cikti: metin(h.cikti, 30), onceki: metin(h.onceki, 1), guncel: true
     };
     if (!o.oda) throw hata('Oda numarası gerekli.');
+    [['K⁺', o.lab.k, 1, 12], ['Na⁺', o.lab.na, 90, 200], ['Ca', o.lab.ca, 3, 25], ['Hb', o.lab.hb, 2, 25], ['Önceki Hb', o.lab.hb0, 2, 25], ['pH', o.lab.ph, 6.5, 8], ['Laktat', o.lab.laktat, 0, 40], ['TA', o.vital.ta, 30, 300], ['Bazal TA', o.vital.bazalTa, 60, 260], ['Nabız', o.vital.nabiz, 10, 300], ['Solunum', o.vital.ss, 1, 80], ['SpO₂', o.vital.spo2, 30, 100], ['Ateş', o.vital.ates, 25, 45], ['Şeker', o.vital.seker, 5, 2000]].forEach(function (x) { if (!x[1]) return; var d = sayi(x[1]); if (d == null || d < x[2] || d > x[3]) throw hata(x[0] + ' değeri olağan dışı: ' + x[1] + '. Birimi ve yazımı kontrol edin.'); });
     if (tumBayrak(o).length) o.bayrakYok = false;
-    kimlikDenetle([o.oda, o.tani, o.durum, o.haber, o.alerji, o.isler, o.eger]);
+    kimlikDenetle([o.oda, o.tani, o.durum, o.haber, o.alerji, o.ivedi, o.kapatma, o.isler, o.eger]);
     return o;
   }
 
@@ -245,7 +290,7 @@ var DEVIR = (function () {
         var o = sonDevir(a.kat), L = [];
         if (o) { var oc = icerik(o.id); L = oc.hastalar.filter(function (h) { return !h.cikti; }).map(function (h) {
           var nt = oc.notlar.filter(function (n) { return n.hid === h.hid; }).map(function (n) { return n.saat + ' ' + n.metin; }).join(' | ');
-          return { hid: h.hid, sur: 0, oda: h.oda, bas: h.bas, yas: h.yas, yatis: h.yatis, tani: h.tani, alerji: h.alerji, bayrak: [], bayrakYok: false, renk: '', vital: { hiperkapni: h.vital.hiperkapni }, durum: '', haber: '', isler: h.isler, eger: h.eger, yatakBasi: false, cikti: '', onceki: renk(h), oncekiBayrak: tumBayrak(h), oncekiNot: nt.slice(0, 600), guncel: false }; }); }
+          return { hid: h.hid, sur: 0, oda: h.oda, bas: h.bas, yas: h.yas, yatis: h.yatis, tani: h.tani, alerji: h.alerji, bayrak: [], bayrakYok: false, renk: '', vital: { hiperkapni: h.vital.hiperkapni, bazalTa: h.vital.bazalTa }, lab: { hb0: (h.lab || {}).hb || '' }, diyaliz: h.diyaliz === true, zorHava: h.zorHava === true, oncekiVital: h.vital, oncekiLab: h.lab || {}, oncekiGun: o.gun, durum: '', haber: '', isler: h.isler, eger: h.eger, yatakBasi: false, cikti: '', onceki: renk(h), oncekiBayrak: tumBayrak(h).concat(sariBayrak(h)), oncekiNot: nt.slice(0, 600), guncel: false }; }); }
         var d = { id: uid(), gun: g, kat: a.kat, vardiya: a.vardiya, durum: 'taslak', acan: u.id, acilis: yerel(ort.simdi()).slice(0, 19), gonderen: '', gonderenCihaz: '', alanCihaz: '', gonderim: '', zamaninda: '', gerekce: '', kirmiziYok: '', alan: '', teslim: '', tekrar: '', degerlendirme: '', eksikNot: '', k: 0, s: 0, y: 0, puan: '' };
         depo.ekle('Devirler', d); icerikYaz(d.id, { hastalar: L, notlar: [] }, true); izle(u.id, 'devir açıldı', d.id); return paket(d);
       },
@@ -258,7 +303,12 @@ var DEVIR = (function () {
         else if ((c.hastalar[i].sur | 0) !== h.sur) throw hata('Bu hastayı az önce başka biri güncelledi. Listeyi yenileyip yeniden açın.', 'cakisma');
         if (!h.cikti && !taramaTamam(h)) throw hata('Önce kırmızı bayrak taramasını tamamlayın.');
         if (!h.cikti && !renk(h)) throw hata('Hastanın rengini seçin: sarı veya yeşil.');
-        if (i >= 0) { h.onceki = c.hastalar[i].onceki || ''; h.oncekiBayrak = c.hastalar[i].oncekiBayrak || []; h.oncekiNot = c.hastalar[i].oncekiNot || ''; }
+        if (i >= 0) { h.onceki = c.hastalar[i].onceki || ''; h.oncekiBayrak = c.hastalar[i].oncekiBayrak || []; h.oncekiNot = c.hastalar[i].oncekiNot || ''; h.oncekiVital = c.hastalar[i].oncekiVital; h.oncekiLab = c.hastalar[i].oncekiLab; h.oncekiGun = c.hastalar[i].oncekiGun; h.kirmiziydi = c.hastalar[i].kirmiziydi === true || c.hastalar[i].guncel && renk(c.hastalar[i]) === 'K'; }
+        if (kapatmaGerek(h)) { // kırmızı kendiliğinden kaybolmaz; hekim gerekçeyle kapatır
+          if (u.rol === 'intern') throw hata('Kırmızı işareti yalnızca hekim kapatabilir. Sorumlu asistana haber verin.', 'yetki');
+          if (h.kapatma.length < 10) throw hata('Bu hasta kırmızıydı. Kırmızıdan çıkarma gerekçesini yazın (ne düzeldi, kim değerlendirdi).');
+          izle(u.id, 'kırmızı işareti kapattı', d.id + ' / ' + h.oda + ': ' + h.kapatma);
+        }
         h.sur += 1; h.yazan = u.id; h.zaman = saat(ort.simdi());
         if (i < 0) c.hastalar.push(h); else c.hastalar[i] = h;
         depo.ekle('Girdiler', { zaman: yerel(ort.simdi()).slice(0, 19), kisi: u.id, yer: YERLER[u.yer], devir: d.id, kat: d.kat, vardiya: d.vardiya, oda: h.oda, bas: h.bas, renk: h.cikti || renk(h), icerik: JSON.stringify(h).slice(0, 45000) });
@@ -282,7 +332,7 @@ var DEVIR = (function () {
         if (!a.imza) return { onay: true }; imza(u, a.imza);
         d.durum = 'gonderildi'; d.gonderen = u.id; d.gonderenCihaz = u.cihaz; d.gonderim = yerel(n).slice(0, 19); d.gerekce = kritik.length ? ger : '';
         d.zamaninda = d.gun === gun(n) && saat(n) <= AYAR[d.vardiya + 'Son'] ? '1' : '0'; depo.guncelle('Devirler', d.id, sayilar(d, c.hastalar));
-        c.hastalar.forEach(function (h) { depo.ekle('Hastalar', { devir: d.id, gun: d.gun, kat: d.kat, vardiya: d.vardiya, oda: h.oda, bas: h.bas, yas: h.yas, yatis: h.yatis, renk: h.cikti ? 'çıktı' : renk(h), bayraklar: tumBayrak(h).join(', '), tani: h.tani, ta: h.vital.ta, nabiz: h.vital.nabiz, solunum: h.vital.ss, news2: (news(h.vital) || {}).puan, spo2: h.vital.spo2, ates: h.vital.ates, durum: h.durum, isler: h.isler.map(function (x) { return x.s + ' ' + x.is; }).join(' | '), eger: h.eger.map(function (x) { return x.e + ' → ' + x.y; }).join(' | '), alerji: h.alerji, haber: h.haber, cikti: h.cikti, yazan: h.yazan, puan: h.cikti ? '' : hastaPuan(h), eksik: h.cikti ? '' : eksikler(h).map(function (x) { return x.ad; }).join(', ') }); });
+        c.hastalar.forEach(function (h) { depo.ekle('Hastalar', { devir: d.id, gun: d.gun, kat: d.kat, vardiya: d.vardiya, oda: h.oda, bas: h.bas, yas: h.yas, yatis: h.yatis, renk: h.cikti ? 'çıktı' : renk(h), bayraklar: tumBayrak(h).join(', '), sari: sariBayrak(h).join(', '), lab: labYazi(h), ivedi: h.ivedi, kapatma: h.kapatma, tani: h.tani, ta: h.vital.ta, nabiz: h.vital.nabiz, solunum: h.vital.ss, news2: (news(h.vital) || {}).puan, spo2: h.vital.spo2, ates: h.vital.ates, durum: h.durum, isler: h.isler.map(function (x) { return x.s + ' ' + x.is; }).join(' | '), eger: h.eger.map(function (x) { return x.e + ' → ' + x.y; }).join(' | '), alerji: h.alerji, haber: h.haber, cikti: h.cikti, yazan: h.yazan, puan: h.cikti ? '' : hastaPuan(h), eksik: h.cikti ? '' : eksikler(h).map(function (x) { return x.ad; }).join(', ') }); });
         izle(u.id, 'devri verdi (onay)', d.id); return paket(d);
       },
       teslim: function (u, a) {
@@ -350,7 +400,7 @@ var DEVIR = (function () {
       }
     };
   }
-  return { KATLAR: KATLAR, VARDIYA: VARDIYA, AYAR: AYAR, BAYRAK: BAYRAK, ROL: ROL, YERLER: YERLER, basTemizle: basTemizle, kur: kur, news: news, oksijen: oksijen, renk: renk, tumBayrak: tumBayrak, vitalBayrak: vitalBayrak, taramaTamam: taramaTamam, eksikler: eksikler, hastaPuan: hastaPuan, gun: gun, saat: saat, gunEkle: gunEkle, haftaSonu: haftaSonu, sha: sha };
+  return { KATLAR: KATLAR, VARDIYA: VARDIYA, AYAR: AYAR, BAYRAK: BAYRAK, ROL: ROL, YERLER: YERLER, basTemizle: basTemizle, kur: kur, news: news, oksijen: oksijen, sayi: sayi, oab: oab, sariBayrak: sariBayrak, ivediGerek: ivediGerek, kapatmaGerek: kapatmaGerek, labYazi: labYazi, KRONIK: KRONIK, renk: renk, tumBayrak: tumBayrak, vitalBayrak: vitalBayrak, taramaTamam: taramaTamam, eksikler: eksikler, hastaPuan: hastaPuan, gun: gun, saat: saat, gunEkle: gunEkle, haftaSonu: haftaSonu, sha: sha };
 })();
 if (typeof module !== 'undefined') module.exports = DEVIR;
 
@@ -368,12 +418,12 @@ var TABLO = {
   Girdiler: ['zaman', 'kisi', 'yer', 'devir', 'kat', 'vardiya', 'oda', 'bas', 'renk', 'icerik'],
   Devirler: ['id', 'gun', 'kat', 'vardiya', 'durum', 'acan', 'acilis', 'gonderen', 'gonderenCihaz', 'gonderim', 'zamaninda', 'gerekce', 'kirmiziYok', 'alan', 'alanCihaz', 'teslim', 'tekrar', 'degerlendirme', 'eksikNot', 'k', 's', 'y', 'puan'],
   Icerik: ['id', 'j1', 'j2', 'j3'],
-  Hastalar: ['devir', 'gun', 'kat', 'vardiya', 'oda', 'bas', 'yas', 'yatis', 'renk', 'bayraklar', 'tani', 'ta', 'nabiz', 'solunum', 'news2', 'spo2', 'ates', 'durum', 'isler', 'eger', 'alerji', 'haber', 'cikti', 'yazan', 'puan', 'eksik'],
+  Hastalar: ['devir', 'gun', 'kat', 'vardiya', 'oda', 'bas', 'yas', 'yatis', 'renk', 'bayraklar', 'tani', 'ta', 'nabiz', 'solunum', 'news2', 'spo2', 'ates', 'durum', 'isler', 'eger', 'alerji', 'haber', 'cikti', 'yazan', 'puan', 'eksik', 'sari', 'lab', 'ivedi', 'kapatma'],
   Kayitlar: ['zaman', 'kullanici', 'islem', 'hedef']
 };
 function kitap_() { return SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('DEPO')); }
 function depo_() {
-  var ss = kitap_(), bellek = {}, sf = function (t) { return ss.getSheetByName(t); };
+  var ss = kitap_(), bellek = {}, gen = {}, sf = function (t) { var s = ss.getSheetByName(t); if (!gen[t]) { genislet_(s, t); gen[t] = 1; } return s; };
   // Hücreler metin biçimindedir: "=" ile başlayan yazı formüle, "3-1" tarihe dönüşmez.
   var dizi = function (t, o) { return TABLO[t].map(function (k) { return o[k] == null ? '' : String(o[k]); }); };
   var nesne = function (t, r) { var o = {}; TABLO[t].forEach(function (k, i) { o[k] = String(r[i] == null ? '' : r[i]); }); return o; };
@@ -386,6 +436,11 @@ function depo_() {
     guncelle: function (t, id, o) { var n = satir(t, id); if (!n) throw new Error('kayıt yok'); yaz(t, n, o); },
     temizle: function (t, kos) { var L = this.oku(t); for (var i = L.length - 1; i >= 0; i--) if (kos(L[i])) sf(t).deleteRow(i + 2); delete bellek[t]; }
   };
+}
+// Yeni sürümde eklenen sütunları eski tabloya sona ekler; var olan kayıtlar değişmez.
+function genislet_(s, t) {
+  var n = TABLO[t].length; if (t !== 'Hastalar') return; if (s.getMaxColumns() < n) s.insertColumnsAfter(s.getMaxColumns(), n - s.getMaxColumns());
+  if (s.getLastColumn() < n) s.getRange(1, 1, 1, n).setValues([TABLO[t]]).setFontWeight('bold');
 }
 function motor_() { return DEVIR.kur(depo_(), { simdi: function () { return Date.now(); }, rast: function () { return DEVIR.sha(Utilities.getUuid() + Utilities.getUuid()); } }); }
 function doPost(e) {
@@ -403,7 +458,7 @@ function kurulum() {
   var p = PropertiesService.getScriptProperties();
   if (p.getProperty('DEPO')) { Logger.log('Depo zaten kurulu: ' + kitap_().getUrl()); return; }
   var ss = SpreadsheetApp.create('Dahiliye Devir - KAYIT DEPOSU (paylaşmayın)'), ilk = ss.getSheets()[0];
-  Object.keys(TABLO).forEach(function (t) { var s = ss.insertSheet(t); s.getRange(1, 1, 1, TABLO[t].length).setValues([TABLO[t]]).setFontWeight('bold'); s.setFrozenRows(1); });
+  Object.keys(TABLO).forEach(function (t) { var s = ss.insertSheet(t); genislet_(s, t); s.getRange(1, 1, 1, TABLO[t].length).setValues([TABLO[t]]).setFontWeight('bold'); s.setFrozenRows(1); });
   ss.deleteSheet(ilk); p.setProperty('DEPO', ss.getId());
   var g = motor_().ilkKurulum(EKIP_SIFRESI);
   Logger.log('Kayıt deposu: ' + ss.getUrl()); Logger.log('Tek kullanımlık yönetici şifresi: ' + g + '  (ilk girişte kendi şifrenizi belirleyin)');
