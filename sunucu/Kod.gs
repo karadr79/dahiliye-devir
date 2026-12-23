@@ -16,7 +16,7 @@ var DEVIR = (function () {
   // Kırmızı bayraklar: biri bile işaretliyse hasta KIRMIZI olur, renk düşürülemez.
   var BAYRAK = [
     { id: 'solunum', g: 'Alarm bulgusu', ad: 'Solunum sıkıntısı veya artan oksijen ihtiyacı', n: 'Solunum ≤ 8 veya ≥ 25/dk, SpO₂ ≤ %91 (hedefi %88-92 olan hastada < %88 ya da oksijenle ≥ %97)' },
-    { id: 'dolasim', g: 'Alarm bulgusu', ad: 'Dolaşım bozukluğu', n: 'Sistolik ≤ 90 veya ≥ 220 mmHg, nabız ≤ 40 veya ≥ 131/dk' },
+    { id: 'dolasim', g: 'Alarm bulgusu', ad: 'Dolaşım bozukluğu', n: 'Sistolik ≤ 90 veya ≥ 220 mmHg ya da bazale göre belirgin düşüş, nabız ≤ 40 veya ≥ 131/dk' },
     { id: 'bilinc', g: 'Alarm bulgusu', ad: 'Bilinç değişikliği, nöbet veya yeni nörolojik defisit', n: 'Yeni konfüzyon, uykuya meyil, uyandırılamama' },
     { id: 'sepsis', g: 'Alarm bulgusu', ad: 'Sepsis şüphesi veya nötropenik ateş', n: 'Ateşle titreme veya hipotansiyon; ateş ≤ 35 °C. Nötropenide tek ölçüm ≥ 38,3 °C ya da 1 saat süren ≥ 38,0 °C' },
     { id: 'kanama', g: 'Alarm bulgusu', ad: 'Aktif kanama', n: 'Hematemez, melena, hemoptizi; Hb’de hızlı düşüş' },
@@ -224,6 +224,7 @@ var DEVIR = (function () {
       sifreBelirle: function (u, a) {
         yetki(u, ['yonetici']); var p = String(a.yeni || ''); if (a.hangi !== 'ekip' && a.hangi !== 'yonetici') throw hata('Şifre türünü seçin.');
         if (p.length < (a.hangi === 'ekip' ? 5 : 8)) throw hata(a.hangi === 'ekip' ? 'Ekip şifresi en az 5 karakter olmalı.' : 'Yönetici şifresi en az 8 karakter olmalı.');
+        if (!(u.degis === '1' && a.hangi === 'yonetici')) sifreDene('yonetici', a.mevcut); // açık unutulan oturumla şifre değiştirilemez
         var diger = ayar(a.hangi === 'ekip' ? 'yonetici' : 'ekip'); if (diger && sifreOzet(p, diger.tuz) === diger.ozet) throw hata('Ekip ve yönetici şifreleri farklı olmalı.');
         if (u.degis === '1' && a.hangi === 'yonetici' && sifreOzet(p, ayar('yonetici').tuz) === ayar('yonetici').ozet) throw hata('Geçici şifreden farklı bir şifre seçin.');
         sifreYaz(a.hangi, p); izle(u.id, 'şifre değişti: ' + a.hangi);
