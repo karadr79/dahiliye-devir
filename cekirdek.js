@@ -21,17 +21,17 @@ var DEVIR = (function () {
     { id: 'sepsis', g: 'Alarm bulgusu', ad: 'Sepsis şüphesi veya nötropenik ateş', n: 'Ateşle titreme veya hipotansiyon; ateş ≤ 35 °C. Nötropenide tek ölçüm ≥ 38,3 °C ya da 1 saat süren ≥ 38,0 °C' },
     { id: 'kanama', g: 'Alarm bulgusu', ad: 'Aktif kanama', n: 'Hematemez, melena, hemoptizi; Hb’de hızlı düşüş' },
     { id: 'gogus', g: 'Alarm bulgusu', ad: 'Göğüs ağrısı, senkop veya yeni ritim bozukluğu', n: '' },
-    { id: 'idrar', g: 'Alarm bulgusu', ad: 'İdrar azalması veya acil elektrolit sorunu', n: 'İdrar 6 saattir < 0,5 mL/kg/saat, K⁺ < 3,0 veya ≥ 6,0 mmol/L ya da EKG değişikliği; nörolojik belirtili Na⁺ bozukluğu' },
+    { id: 'idrar', g: 'Alarm bulgusu', ad: 'İdrar azalması veya acil elektrolit sorunu', n: 'İdrar 6 saattir < 0,5 mL/kg/saat, K⁺ < 3,0 veya ≥ 6,0 mmol/L (düzenli diyaliz hastasında ≥ 6,5) ya da EKG değişikliği; nörolojik belirtili Na⁺ bozukluğu' },
     { id: 'seker', g: 'Alarm bulgusu', ad: 'Hipoglisemi veya diyabet acili', n: 'Şeker < 70 mg/dL ya da yüksek şekerle kusma, hızlı solunum, bilinç değişikliği' },
     { id: 'news', oto: true, g: 'Alarm bulgusu', ad: 'NEWS2 toplamı ≥ 5', n: 'Vital bulgulardan kendiliğinden hesaplanır' },
     { id: 'endise', g: 'Alarm bulgusu', ad: '“Bu hasta iyi değil” endişesi', n: 'Hekim, hemşire veya yakını endişeli' },
     { id: 'destek', g: 'Çok riskli hasta', ad: 'Vazopresör, ventilatör veya sürekli diyaliz', n: 'İnvaziv ya da noninvaziv solunum desteği dahil' },
     { id: 'ybu', g: 'Çok riskli hasta', ad: 'Yoğun bakım adayı veya son 24 saatte yoğun bakımdan çıkan', n: '' },
-    { id: 'infuzyon', g: 'Çok riskli hasta', ad: 'Riskli infüzyon alıyor', n: 'İnsülin, potasyum, heparin, opioid veya sedatif' },
+    { id: 'infuzyon', g: 'Çok riskli hasta', ad: 'Riskli infüzyon alıyor', n: 'İnsülin, potasyum, opioid veya sedatif' },
     { id: 'yeni', g: 'Çok riskli hasta', ad: 'Son 12 saatte yatan, tanısı veya planı netleşmemiş', n: '' },
     { id: 'onko', g: 'Bu kata özgü', kat: '1', ad: 'Tümör lizis, hiperkalsemi, spinal kord basısı, vena kava superior sendromu veya kemoterapi reaksiyonu', n: '' },
     { id: 'gis', g: 'Bu kata özgü', kat: '2', ad: 'Karaciğer yetmezliği, ensefalopati veya son 48 saatte kanama', n: '' },
-    { id: 'islem', g: 'Bu kata özgü', kat: '3', ad: 'Son 24 saatte biyopsi, endoskopi gibi girişim veya acil diyaliz gereksinimi', n: '' },
+    { id: 'islem', g: 'Bu kata özgü', kat: '3', ad: 'Son 24 saatte biyopsi veya girişimsel endoskopi ya da acil diyaliz gereksinimi', n: 'ERCP, polipektomi, bant ligasyonu, skleroterapi, PEG gibi. Tanısal endoskopi tek başına kırmızı yapmaz' },
     { id: 'hava', g: 'Bu kata özgü', kat: '4', ad: 'Zor hava yolu, bugün ekstübasyon veya artan destek ihtiyacı', n: '' }
   ];
   var ROL = { asistan: 'Asistan / rotasyoner', intern: 'İntern', hoca: 'Öğretim üyesi / uzman', yonetici: 'Yönetici' };
