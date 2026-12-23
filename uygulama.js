@@ -1,7 +1,7 @@
 /* Dahiliye Devir - arayüz */
 (function () {
   'use strict';
-  var SURUM = '12 (24.12.2026)';
+  var SURUM = '13 (24.12.2026)';
   var A = document.getElementById('uyg'), N = document.getElementById('nav'), S = { jeton: null, ben: null, gor: 'ana', d: null, h: null }, deneme = !SUNUCU, motor, DENEME_SIFRE, sonHareket = Date.now();
   var e = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var q = function (s, k) { return (k || A).querySelector(s); }, qa = function (s, k) { return Array.prototype.slice.call((k || A).querySelectorAll(s)); };
