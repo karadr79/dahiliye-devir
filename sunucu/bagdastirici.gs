@@ -1,0 +1,50 @@
+
+/* ===== Google Apps Script bağlantısı =====
+   1) kurulum işlevini bir kez çalıştırın: kayıt tablosu ve yönetici hesabı oluşur.
+   2) Dağıt > Yeni dağıtım > Web uygulaması: "Ben" olarak çalıştır, erişim "Herkes".
+   3) Çıkan adresi GitHub'daki config.js dosyasına yazın. */
+var TABLO = {
+  Kullanicilar: ['id', 'ad', 'rol', 'tuz', 'ozet', 'degis', 'aktif', 'hatali', 'kilit'],
+  Oturumlar: ['id', 'kullanici', 'bitis'],
+  Devirler: ['id', 'gun', 'kat', 'vardiya', 'durum', 'acan', 'acilis', 'gonderen', 'gonderim', 'zamaninda', 'gerekce', 'kirmiziYok', 'alan', 'teslim', 'degerlendirme', 'eksikNot', 'k', 's', 'y', 'puan'],
+  Icerik: ['id', 'j1', 'j2', 'j3'],
+  Hastalar: ['devir', 'gun', 'kat', 'vardiya', 'oda', 'bas', 'yas', 'yatis', 'renk', 'bayraklar', 'tani', 'ta', 'nabiz', 'solunum', 'spo2', 'ates', 'durum', 'isler', 'eger', 'alerji', 'haber', 'cikti', 'yazan', 'puan', 'eksik'],
+  Kayitlar: ['zaman', 'kullanici', 'islem', 'hedef']
+};
+function kitap_() { return SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('DEPO')); }
+function depo_() {
+  var ss = kitap_(), bellek = {}, sf = function (t) { return ss.getSheetByName(t); };
+  // Hücreler metin biçimindedir: "=" ile başlayan yazı formüle, "3-1" tarihe dönüşmez.
+  var dizi = function (t, o) { return TABLO[t].map(function (k) { return o[k] == null ? '' : String(o[k]); }); };
+  var nesne = function (t, r) { var o = {}; TABLO[t].forEach(function (k, i) { o[k] = String(r[i] == null ? '' : r[i]); }); return o; };
+  var satir = function (t, id) { var n = sf(t).getLastRow(); if (n < 2) return 0; var c = sf(t).getRange(2, 1, n - 1, 1).createTextFinder(id).matchEntireCell(true).findNext(); return c ? c.getRow() : 0; };
+  var yaz = function (t, n, o) { sf(t).getRange(n, 1, 1, TABLO[t].length).setNumberFormat('@').setValues([dizi(t, o)]); delete bellek[t]; };
+  return {
+    oku: function (t) { if (bellek[t]) return bellek[t].map(function (r) { return nesne(t, r); }); var n = sf(t).getLastRow(); bellek[t] = n < 2 ? [] : sf(t).getRange(2, 1, n - 1, TABLO[t].length).getValues(); return bellek[t].map(function (r) { return nesne(t, r); }); },
+    tek: function (t, id) { var n = satir(t, id); return n ? nesne(t, sf(t).getRange(n, 1, 1, TABLO[t].length).getValues()[0]) : null; },
+    ekle: function (t, o) { var s = sf(t), n = s.getLastRow() + 1; if (n > s.getMaxRows()) s.insertRowsAfter(s.getMaxRows(), 200); yaz(t, n, o); },
+    guncelle: function (t, id, o) { var n = satir(t, id); if (!n) throw new Error('kayıt yok'); yaz(t, n, o); },
+    temizle: function (t, kos) { var L = this.oku(t); for (var i = L.length - 1; i >= 0; i--) if (kos(L[i])) sf(t).deleteRow(i + 2); delete bellek[t]; }
+  };
+}
+function motor_() { return DEVIR.kur(depo_(), { simdi: function () { return Date.now(); }, rast: function () { return DEVIR.sha(Utilities.getUuid() + Utilities.getUuid()); } }); }
+function doPost(e) {
+  var r, s, kilit = null;
+  try {
+    r = JSON.parse(e.postData.contents); var m = motor_();
+    if (m.yaziyorMu(r.islem)) { kilit = LockService.getScriptLock(); if (!kilit.tryLock(20000)) throw new Error('yogun'); }
+    s = m.istek(r); SpreadsheetApp.flush();
+  } catch (x) { s = { tamam: false, kod: 'ic', hata: x.message === 'yogun' ? 'Sunucu yoğun, yeniden deneyin.' : 'Sunucu hatası.' }; }
+  finally { if (kilit) kilit.releaseLock(); }
+  return ContentService.createTextOutput(JSON.stringify(s)).setMimeType(ContentService.MimeType.JSON);
+}
+function doGet() { return ContentService.createTextOutput('Dahiliye Devir sunucusu çalışıyor.'); }
+function kurulum() {
+  var p = PropertiesService.getScriptProperties();
+  if (p.getProperty('DEPO')) { Logger.log('Depo zaten kurulu: ' + kitap_().getUrl()); return; }
+  var ss = SpreadsheetApp.create('Dahiliye Devir - KAYIT DEPOSU (paylaşmayın)'), ilk = ss.getSheets()[0];
+  Object.keys(TABLO).forEach(function (t) { var s = ss.insertSheet(t); s.getRange(1, 1, 1, TABLO[t].length).setValues([TABLO[t]]).setFontWeight('bold'); s.setFrozenRows(1); });
+  ss.deleteSheet(ilk); p.setProperty('DEPO', ss.getId());
+  var g = motor_().ilkYonetici('ekrem.kara', 'Prof. Dr. Ekrem Kara');
+  Logger.log('Kayıt deposu: ' + ss.getUrl()); Logger.log('Kullanıcı adı: ekrem.kara'); Logger.log('Geçici şifre: ' + g + '  (ilk girişte değiştirilir)');
+}

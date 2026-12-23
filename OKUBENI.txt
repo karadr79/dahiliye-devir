@@ -1,0 +1,44 @@
+DAHİLİYE DEVİR - KURULUM
+
+Bu klasörde yalnızca program vardır. HASTA KAYDI GITHUB'A KONMAZ.
+Kayıtlar, sizin hesabınızdaki kapalı bir Google E-Tablosunda ("depo") tutulur.
+SUNUCU adresi boşken uygulama deneme modundadır ve hiçbir şey saklamaz.
+
+A. YAYINLAMA (deneme modu)
+ 1. GitHub'da yeni bir depo açın (öneri: dahiliye-devir, Public).
+ 2. Bu klasörün içindekileri yükleyin: Add file > Upload files > Commit.
+ 3. Settings > Pages > Branch: main, klasör: / (root) > Save.
+ 4. Birkaç dakika sonra adres: https://karadr79.github.io/dahiliye-devir/
+
+B. KAYIT DEPOSU (gerçek kullanım; önce D bölümündeki onayları alın)
+ 1. script.google.com > Yeni proje. sunucu/Kod.gs dosyasının tamamını yapıştırıp kaydedin.
+ 2. Üstten "kurulum" işlevini seçip Çalıştır'a basın, izinleri inceleyip onaylayın.
+ 3. Yürütme günlüğünde kullanıcı adınız (ekrem.kara) ve geçici şifreniz yazar.
+ 4. Dağıt > Yeni dağıtım > Web uygulaması.
+    Şu kullanıcı olarak çalıştır: Ben.  Erişimi olanlar: Herkes.
+    ("Herkes" yalnızca giriş ekranına ulaşmayı sağlar; veriye şifreyle girilir.
+     Üniversite hesabı bu seçeneği kapatmışsa bilgi işlemle görüşün.)
+ 5. /exec ile biten adresi config.js içindeki tırnakların arasına yazıp GitHub'a yükleyin.
+ 6. Uygulamaya girin, şifrenizi değiştirin, Kullanıcılar sayfasından kişileri ekleyin.
+
+C. KİM NE YAPAR
+ İntern     : hasta yazar; devri gönderemez ve teslim alamaz.
+ Asistan    : devri yazar, gönderir, teslim alır; son 7 günü görür.
+ Öğr. üyesi : tüm arşivi ve kat bazında denetimi görür.
+ Yönetici   : bunlara ek olarak kişi bazında denetimi ve kullanıcıları yönetir.
+ Ayrılan kişinin hesabını Kullanıcılar sayfasından kapatın.
+
+D. GERÇEK HASTA BİLGİSİNDEN ÖNCE
+ - Oda, baş harf, yaş ve tanı birlikte sağlık verisidir; ad yazılmasa da KVKK kapsamındadır.
+ - Başhekimlik, hastane KVKK sorumlusu ve bilgi işlem onayı alın. Google sunucuları yurt dışındadır;
+   izin verilmezse aynı program hastane sunucusuna uyarlanmalıdır.
+ - Asistanlara, kişi bazında izleme yapıldığını yazılı olarak bildirin.
+ - Alarm sınırlarını ve kata özgü bayrakları anabilim dalı olarak onaylayın (cekirdek.js, BAYRAK).
+ - Saklama süresini belirleyin. Depo tablosunu kimseyle paylaşmayın.
+ - İnternet kesilirse basılı devir formunu kullanın.
+
+E. AYARLAR (cekirdek.js, AYAR)
+ Devir sabah 08:00, hafta içi akşam 17:00. 30 dakika pay var: 08:30 ve 17:30'dan sonrası "geç" sayılır.
+ Hafta sonu nöbet 24 saat olduğundan yalnızca sabah devri vardır.
+ Değiştirirseniz aynı satırı Apps Script'teki kodda da değiştirin, sonra
+ Dağıt > Dağıtımları yönet > Düzenle > Yeni sürüm. GitHub dosyası değişince sw.js sürümünü artırın.
