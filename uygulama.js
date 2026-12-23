@@ -25,6 +25,8 @@
   ['click', 'keydown', 'touchstart'].forEach(function (o) { document.addEventListener(o, function () { sonHareket = Date.now(); }, { passive: true }); });
   setInterval(function () { if (S.jeton && Date.now() - sonHareket > 20 * 60000) { istek('cikis').catch(function () { }); cik('20 dakika işlem yapılmadığı için çıkış yapıldı.'); } }, 15000);
 
+  // Telefonda uygulamaya dönülünce kat listesi yenilenir; başkasının gönderdiği devir hemen görünür.
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && S.jeton && S.gor === 'ana' && !deneme) ana(); });
   function nav() {
     if (!S.ben) { N.innerHTML = ''; return; } var r = S.ben.rol, L = [['ana', 'Katlar'], ['arsiv', 'Arşiv']]; if (r === 'hoca' || r === 'yonetici') L.push(['denetim', 'Denetim']); if (r === 'yonetici') L.push(['kisiler', 'Kişiler ve şifre']); L.push(['yardim', 'Yardım'], ['cikis', 'Çıkış']);
     N.innerHTML = L.map(function (x) { return '<button data-git="' + x[0] + '"' + (S.gor === x[0] ? ' aria-current="page"' : '') + '>' + x[1] + '</button>'; }).join('');
@@ -67,12 +69,13 @@
     S.d = null; S.h = null;
     yap(null, function () { return istek('ozet').then(function (s) {
       var hs = DEVIR.haftaSonu(s.gun) && !DEVIR.AYAR.haftaSonuAksam, v = hs || s.saat < '12:00' ? 'sabah' : 'aksam';
-      ekran('ana', '<div><h1>Katlar</h1><p class="kn">Devir saatleri: sabah 08.00, hafta içi akşam 17.00. Hafta sonu nöbet 24 saattir.</p><p class="kn">' + tarih(s.gun) + ' · ' + e(S.ben.id) + ', ' + DEVIR.YERLER[S.ben.yer] + ' (' + DEVIR.ROL[S.ben.rol] + ')</p></div><p id="hata" class="ms" hidden></p>' + RENKLER + '<div class="iz" style="--m:300px">' + s.katlar.sort(function (a, b) { return (b.id === S.ben.yer) - (a.id === S.ben.yer) || a.id - b.id; }).map(function (k) {
+      ekran('ana', '<div><div class="sr"><h1>Katlar</h1><button class="kc" id="ay" style="margin-left:auto">Yenile</button></div><p class="kn">Devir saatleri: sabah 08.00, hafta içi akşam 17.00. Hafta sonu nöbet 24 saattir.</p><p class="kn">' + tarih(s.gun) + ' · ' + e(S.ben.id) + ', ' + DEVIR.YERLER[S.ben.yer] + ' (' + DEVIR.ROL[S.ben.rol] + ')</p></div><p id="hata" class="ms" hidden></p>' + RENKLER + '<div class="iz" style="--m:300px">' + s.katlar.sort(function (a, b) { return (b.id === S.ben.yer) - (a.id === S.ben.yer) || a.id - b.id; }).map(function (k) {
         var d = k.son, t = k.taslak, ay = function (o) { return '<span class="sr" style="gap:6px"><span class="rz K">' + o.k + ' kırmızı</span><span class="rz S">' + o.s + ' sarı</span><span class="rz Y">' + o.y + ' yeşil</span></span>'; };
         var bugun = t && (t.gun === s.gun || s.saat < '06:00' && t.gun === DEVIR.gunEkle(s.gun, -1)), dg = function (x) { return '<button class="' + (v === x && !bugun ? 'a' : '') + '" data-yeni="' + k.id + '" data-v="' + x + '">' + DEVIR.VARDIYA[x] + ' yaz</button>'; };
         return '<section class="kt"><h2>' + KAT[k.id].ad + '</h2>' + (bugun ? '<p><b>' + DEVIR.VARDIYA[t.vardiya] + ' yazılıyor</b></p>' : '') + (d ? '<p class="kn">Son devir: ' + DEVIR.VARDIYA[d.vardiya] + ', ' + zaman(d.gonderim) + '</p>' + ay(d) + (d.durum === 'gonderildi' ? '<p class="ms">Devir alan onayı bekleniyor</p>' : '') : '<p class="kn">Henüz devir yok.</p>') +
           '<div class="sr">' + (d && d.durum === 'gonderildi' ? '<button class="kr" data-ac="' + d.id + '">Devri teslim al</button>' : d ? '<button data-ac="' + d.id + '">Son devri gör</button>' : '') + (bugun ? '<button class="a" data-ac="' + t.id + '">Yazmaya devam et</button>' : '') + (hs ? ['sabah'] : ['sabah', 'aksam']).filter(function (x) { return !bugun || t.vardiya !== x; }).map(dg).join('') + '</div></section>'; }).join('') + '</div>');
       qa('[data-ac]').forEach(function (b) { b.onclick = function () { devirGetir(b.dataset.ac, b); }; });
+      q('#ay').onclick = ana;
       qa('[data-yeni]').forEach(function (b) { b.onclick = function () { yap(b, function () { return istek('ac', { kat: b.dataset.yeni, vardiya: b.dataset.v }).then(devirCiz); }); }; });
     }); });
   }
@@ -230,6 +233,7 @@
     t = 0;
   }
   if (deneme) { denemeKur(); document.getElementById('den').hidden = false; }
+  else if (typeof PILOT !== 'undefined' && PILOT) { var pb = document.getElementById('den'); pb.hidden = false; pb.firstElementChild.innerHTML = '<b>Pilot dönem.</b> Kayıtlar saklanır ve tüm ekip görür. Hastane onayı tamamlanana kadar gerçek hasta bilgisi girmeyin; uydurma hasta kullanın.'; }
   giris();
   if ('serviceWorker' in navigator && location.protocol === 'https:' && /github\.io$/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(function () { });
 })();

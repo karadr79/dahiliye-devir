@@ -324,7 +324,8 @@ var DEVIR = (function () {
         if (u.rol === 'yonetici') {
           var p = function (id) { return P[id] = P[id] || { id: id, gonderdi: 0, puanT: 0, zam: 0, gerekceli: 0, eksikBildirim: 0, onaysiz: 0, aldi: 0, hasta: 0, hPuanT: 0 }; };
           D.forEach(function (d) { if (d.durum === 'taslak') return; var x = p(d.gonderen); x.gonderdi++; x.puanT += Number(d.puan); x.zam += Number(d.zamaninda); if (d.gerekce) x.gerekceli++; if (d.degerlendirme === 'eksik') x.eksikBildirim++; if (d.alan) p(d.alan).aldi++; else x.onaysiz++;
-            icerik(d.id).hastalar.forEach(function (h) { if (!h.cikti && h.yazan) { var y = p(h.yazan); y.hasta++; y.hPuanT += hastaPuan(h); } }); });
+ });
+          depo.oku('Hastalar').forEach(function (h) { if (h.gun < bas || h.gun > b || h.cikti || !h.yazan) return; var y = p(h.yazan); y.hasta++; y.hPuanT += Number(h.puan); });
         }
         izle(u.id, 'denetimi görüntüledi'); return { izgara: izg, kisi: Object.keys(P).map(function (k) { return P[k]; }), kisiler: adlar() };
       },
@@ -332,7 +333,7 @@ var DEVIR = (function () {
     };
     function adlar() { var o = {}; depo.oku('Kisiler').forEach(function (k) { o[k.id] = k.id + ' (' + (YERLER[k.yer] || '') + ')'; }); return o; }
     return {
-      yaziyorMu: function (i) { return ['ozet', 'getir', 'arsiv', 'denetim', 'kisiler'].indexOf(i) < 0; },
+      yaziyorMu: function (i) { return ['ozet', 'arsiv', 'kisiler'].indexOf(i) < 0; },
       ilkKurulum: function (ekip) { // ekip şifresini kurar, tek kullanımlık yönetici şifresi üretir
         if (ayar('yonetici')) return null; var p = 'Yonetici-' + ort.rast().slice(0, 8); sifreYaz('yonetici', p, true); if (ekip) sifreYaz('ekip', ekip); return p;
       },
