@@ -1,12 +1,17 @@
 
 /* ===== Google Apps Script bağlantısı =====
-   1) kurulum işlevini bir kez çalıştırın: kayıt tablosu ve yönetici hesabı oluşur.
+   1) kurulum işlevini bir kez çalıştırın: kayıt tablosu ve yönetici girişi oluşur.
    2) Dağıt > Yeni dağıtım > Web uygulaması: "Ben" olarak çalıştır, erişim "Herkes".
    3) Çıkan adresi GitHub'daki config.js dosyasına yazın. */
+/* Ekip şifresini yalnızca Apps Script'teki kopyaya yazın; GitHub herkese açıktır. */
+var EKIP_SIFRESI = '';
 var TABLO = {
-  Kullanicilar: ['id', 'ad', 'rol', 'tuz', 'ozet', 'degis', 'aktif', 'hatali', 'kilit'],
-  Oturumlar: ['id', 'kullanici', 'bitis'],
-  Devirler: ['id', 'gun', 'kat', 'vardiya', 'durum', 'acan', 'acilis', 'gonderen', 'gonderim', 'zamaninda', 'gerekce', 'kirmiziYok', 'alan', 'teslim', 'degerlendirme', 'eksikNot', 'k', 's', 'y', 'puan'],
+  Ayarlar: ['id', 'ozet', 'tuz', 'degis', 'hatali', 'kilit'],
+  Kisiler: ['id', 'bas', 'yer', 'rol', 'ilk', 'son', 'cihazlar'],
+  Cihazlar: ['id', 'ilk'],
+  Oturumlar: ['id', 'kullanici', 'rol', 'yer', 'cihaz', 'degis', 'bitis'],
+  Girdiler: ['zaman', 'kisi', 'yer', 'devir', 'kat', 'vardiya', 'oda', 'bas', 'renk', 'icerik'],
+  Devirler: ['id', 'gun', 'kat', 'vardiya', 'durum', 'acan', 'acilis', 'gonderen', 'gonderenCihaz', 'gonderim', 'zamaninda', 'gerekce', 'kirmiziYok', 'alan', 'alanCihaz', 'teslim', 'degerlendirme', 'eksikNot', 'k', 's', 'y', 'puan'],
   Icerik: ['id', 'j1', 'j2', 'j3'],
   Hastalar: ['devir', 'gun', 'kat', 'vardiya', 'oda', 'bas', 'yas', 'yatis', 'renk', 'bayraklar', 'tani', 'ta', 'nabiz', 'solunum', 'spo2', 'ates', 'durum', 'isler', 'eger', 'alerji', 'haber', 'cikti', 'yazan', 'puan', 'eksik'],
   Kayitlar: ['zaman', 'kullanici', 'islem', 'hedef']
@@ -45,6 +50,7 @@ function kurulum() {
   var ss = SpreadsheetApp.create('Dahiliye Devir - KAYIT DEPOSU (paylaşmayın)'), ilk = ss.getSheets()[0];
   Object.keys(TABLO).forEach(function (t) { var s = ss.insertSheet(t); s.getRange(1, 1, 1, TABLO[t].length).setValues([TABLO[t]]).setFontWeight('bold'); s.setFrozenRows(1); });
   ss.deleteSheet(ilk); p.setProperty('DEPO', ss.getId());
-  var g = motor_().ilkYonetici('ekrem.kara', 'Prof. Dr. Ekrem Kara');
-  Logger.log('Kayıt deposu: ' + ss.getUrl()); Logger.log('Kullanıcı adı: ekrem.kara'); Logger.log('Geçici şifre: ' + g + '  (ilk girişte değiştirilir)');
+  var g = motor_().ilkKurulum(EKIP_SIFRESI);
+  Logger.log('Kayıt deposu: ' + ss.getUrl()); Logger.log('Tek kullanımlık yönetici şifresi: ' + g + '  (ilk girişte kendi şifrenizi belirleyin)');
+  if (!EKIP_SIFRESI) Logger.log('Ekip şifresi boş: yönetici olarak girip Kişiler sayfasından belirleyin.');
 }

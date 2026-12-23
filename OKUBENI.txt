@@ -11,22 +11,27 @@ A. YAYINLAMA (deneme modu)
  4. Birkaç dakika sonra adres: https://karadr79.github.io/dahiliye-devir/
 
 B. KAYIT DEPOSU (gerçek kullanım; önce D bölümündeki onayları alın)
- 1. script.google.com > Yeni proje. sunucu/Kod.gs dosyasının tamamını yapıştırıp kaydedin.
- 2. Üstten "kurulum" işlevini seçip Çalıştır'a basın, izinleri inceleyip onaylayın.
- 3. Yürütme günlüğünde kullanıcı adınız (ekrem.kara) ve geçici şifreniz yazar.
- 4. Dağıt > Yeni dağıtım > Web uygulaması.
+ 1. script.google.com > Yeni proje. sunucu/Kod.gs dosyasının tamamını yapıştırın.
+ 2. EKIP_SIFRESI satırına ekip şifresini yazıp kaydedin. Bu satırı GitHub'a yüklemeyin: depo herkese açıktır.
+ 3. Üstten "kurulum" işlevini seçip Çalıştır'a basın, izinleri inceleyip onaylayın.
+ 4. Yürütme günlüğünde tek kullanımlık yönetici şifresi yazar.
+ 5. Dağıt > Yeni dağıtım > Web uygulaması.
     Şu kullanıcı olarak çalıştır: Ben.  Erişimi olanlar: Herkes.
-    ("Herkes" yalnızca giriş ekranına ulaşmayı sağlar; veriye şifreyle girilir.
-     Üniversite hesabı bu seçeneği kapatmışsa bilgi işlemle görüşün.)
- 5. /exec ile biten adresi config.js içindeki tırnakların arasına yazıp GitHub'a yükleyin.
- 6. Uygulamaya girin, şifrenizi değiştirin, Kullanıcılar sayfasından kişileri ekleyin.
+    (Üniversite hesabı "Herkes" seçeneğini kapatmışsa bilgi işlemle görüşün.)
+ 6. /exec ile biten adresi config.js içindeki tırnakların arasına yazıp GitHub'a yükleyin.
+ 7. Uygulamada "Yönetici girişi" ile girip kendi yönetici şifrenizi belirleyin.
 
-C. KİM NE YAPAR
- İntern     : hasta yazar; devri gönderemez ve teslim alamaz.
- Asistan    : devri yazar, gönderir, teslim alır; son 7 günü görür.
- Öğr. üyesi : tüm arşivi ve kat bazında denetimi görür.
- Yönetici   : bunlara ek olarak kişi bazında denetimi ve kullanıcıları yönetir.
- Ayrılan kişinin hesabını Kullanıcılar sayfasından kapatın.
+C. GİRİŞ VE ONAY
+ Ekip girişi : çalışılan yer + baş harfler + görev. Ekip şifresi her cihazda bir kez sorulur.
+ Aynı baş harfler: uygulama "Siz misiniz?" diye sorar; farklı kişiyse AK2 gibi ayırır.
+ Devir onayı : devri veren ve alan, baş harflerini yazarak ayrı ayrı onaylar. Aynı kişi ikisini onaylayamaz.
+               İki onay aynı cihazdan verilmişse devirde belirtilir.
+ İntern      : hasta yazar; devri gönderemez ve teslim alamaz.
+ Asistan     : devri yazar, verir, alır; son 7 günü görür.
+ Öğr. üyesi  : tüm arşivi ve kat bazında denetimi görür.
+ Yönetici    : ayrı şifreyle girer; kişi bazında denetimi, giriş kayıtlarını görür, şifreleri değiştirir.
+ Kayıt       : her giriş "Kayitlar", her hasta girişi "Girdiler" sayfasında ayrı satır olarak saklanır.
+ Baş harfler beyana dayanır; kimliği kesin kanıtlamaz.
 
 D. GERÇEK HASTA BİLGİSİNDEN ÖNCE
  - Oda, baş harf, yaş ve tanı birlikte sağlık verisidir; ad yazılmasa da KVKK kapsamındadır.

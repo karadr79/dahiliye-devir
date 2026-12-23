@@ -5,9 +5,9 @@ const ss={getUrl:()=>'url',getId:()=>'ID',getSheets:()=>[{}],deleteSheet(){},ins
 const g={SpreadsheetApp:{create:()=>ss,openById:()=>ss,flush(){}},PropertiesService:{getScriptProperties:()=>({getProperty:k=>pr[k]||null,setProperty:(k,v)=>pr[k]=v})},LockService:{getScriptLock:()=>({tryLock:()=>true,releaseLock(){}})},Utilities:{getUuid:()=>c.randomUUID()},Logger:{log:x=>log.push(x)},ContentService:{MimeType:{JSON:1},createTextOutput:s=>({s,setMimeType(){return this}})}};
 vm.createContext(g);vm.runInContext(fs.readFileSync(__dirname+'/../sunucu/Kod.gs','utf8'),g);
 const p=o=>JSON.parse(g.doPost({postData:{contents:JSON.stringify(o)}}).s),ok=o=>{const r=p(o);as(r.tamam,o.islem+' '+r.hata+' '+r.ayrinti);return r};
-g.kurulum();const s=log.find(x=>/Geçici/.test(x)).match(/Devir\d+/)[0];g.kurulum();
-let j=ok({islem:'giris',kullanici:'ekrem.kara',sifre:s}).jeton;ok({islem:'sifre',jeton:j,eski:s,yeni:'Deneme2026'});
+g.EKIP_SIFRESI='ekip-sinama';g.kurulum();const s=log.find(x=>/yönetici şifresi/.test(x)).match(/Yonetici-\w+/)[0];g.kurulum();const C='c'.repeat(64);
+let j=ok({islem:'giris',yonetici:true,bas:'EK',yer:'diger',cihaz:C,sifre:s}).jeton;ok({islem:'sifreBelirle',jeton:j,hangi:'yonetici',yeni:'YoneticiSinama1'});ok({islem:'giris',bas:'AK',yer:'4',rol:'asistan',cihaz:C,sifre:'ekip-sinama'});ok({islem:'kisiler',jeton:j});
 let d=ok({islem:'ac',jeton:j,kat:'4',vardiya:'sabah'});const id=d.devir.id;
-d=ok({islem:'hasta',jeton:j,id,hasta:{oda:'=1+1',bas:'AK',tani:'=HYPERLINK("x")',bayrakYok:true,renk:'Y',alerji:'yok',eger:[{e:'Ateş',y:'Gör'}],isler:[]}});ok({islem:'kirmiziYok',jeton:j,id});ok({islem:'gonder',jeton:j,id});
+d=ok({islem:'hasta',jeton:j,id,hasta:{oda:'=1+1',bas:'AK',tani:'=HYPERLINK("x")',bayrakYok:true,renk:'Y',alerji:'yok',eger:[{e:'Ateş',y:'Gör'}],isler:[]}});ok({islem:'kirmiziYok',jeton:j,id});ok({islem:'gonder',jeton:j,id,imza:'EK'});
 as.equal(tab.Hastalar.R.length,2);as.equal(ok({islem:'getir',jeton:j,id}).hastalar[0].tani,'=HYPERLINK("x")');as.equal(p({islem:'getir',jeton:'x',id}).kod,'oturum');as(!g.doPost({postData:{contents:'bozuk'}}).s.includes('stack'));ok({islem:'denetim',jeton:j,gun:7});ok({islem:'cikis',jeton:j});as.equal(p({islem:'ozet',jeton:j}).kod,'oturum');
-as(!JSON.stringify(tab.Kullanicilar.R).includes('Deneme2026'));console.log('sunucu sınamaları geçti');
+as(!JSON.stringify(Object.values(tab).map(x=>x.R)).includes('YoneticiSinama1'));as.equal(tab.Girdiler.R.length,2);console.log('sunucu sınamaları geçti');
