@@ -33,6 +33,10 @@ C. GİRİŞ VE ONAY
  Kayıt       : her giriş "Kayitlar", her hasta girişi "Girdiler" sayfasında ayrı satır olarak saklanır.
  Baş harfler beyana dayanır; kimliği kesin kanıtlamaz.
 
+DIŞA AKTARMA
+ Devir ekranında her hasta ve tüm kat için PDF ve Word düğmeleri vardır. Dosya cihazda üretilir;
+ kimin aldığı "Kayitlar" sayfasına yazılır. Onaylanmamış devir "TASLAK" ibaresiyle çıkar.
+
 D. GERÇEK HASTA BİLGİSİNDEN ÖNCE
  - Oda, baş harf, yaş ve tanı birlikte sağlık verisidir; ad yazılmasa da KVKK kapsamındadır.
  - Başhekimlik, hastane KVKK sorumlusu ve bilgi işlem onayı alın. Google sunucuları yurt dışındadır;
