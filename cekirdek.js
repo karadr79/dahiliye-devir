@@ -337,6 +337,9 @@ var DEVIR = (function () {
       ilkKurulum: function (ekip) { // ekip şifresini kurar, tek kullanımlık yönetici şifresi üretir
         if (ayar('yonetici')) return null; var p = 'Yonetici-' + ort.rast().slice(0, 8); sifreYaz('yonetici', p, true); if (ekip) sifreYaz('ekip', ekip); return p;
       },
+      yoneticiSifirla: function () { // yalnızca betik sahibinin çalıştırdığı sifreYenile işlevi kullanır
+        var p = 'Yonetici-' + ort.rast().slice(0, 8); sifreYaz('yonetici', p, true); depo.temizle('Oturumlar', function (o) { return o.rol === 'yonetici'; }); izle('?', 'yönetici şifresi sıfırlandı'); return p;
+      },
       istek: function (r) {
         try {
           if (!r || !Object.prototype.hasOwnProperty.call(I, r.islem)) throw hata('Bilinmeyen işlem.');

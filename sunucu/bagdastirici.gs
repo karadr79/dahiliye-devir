@@ -54,3 +54,5 @@ function kurulum() {
   Logger.log('Kayıt deposu: ' + ss.getUrl()); Logger.log('Tek kullanımlık yönetici şifresi: ' + g + '  (ilk girişte kendi şifrenizi belirleyin)');
   if (!EKIP_SIFRESI) Logger.log('Ekip şifresi boş: yönetici olarak girip Kişiler sayfasından belirleyin.');
 }
+/* Yönetici şifresi unutulursa çalıştırın: günlükte yeni tek kullanımlık şifre yazar. */
+function sifreYenile() { Logger.log('Tek kullanımlık yönetici şifresi: ' + motor_().yoneticiSifirla()); }

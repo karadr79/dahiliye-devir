@@ -51,3 +51,6 @@ E. AYARLAR (cekirdek.js, AYAR)
  Hafta sonu nöbet 24 saat olduğundan yalnızca sabah devri vardır.
  Değiştirirseniz aynı satırı Apps Script'teki kodda da değiştirin, sonra
  Dağıt > Dağıtımları yönet > Düzenle > Yeni sürüm. GitHub dosyası değişince sw.js sürümünü artırın.
+
+YÖNETİCİ ŞİFRESİ UNUTULURSA
+ Apps Script'te "sifreYenile" işlevini seçip Çalıştır'a basın; günlükte yeni tek kullanımlık şifre yazar.
