@@ -58,3 +58,7 @@ YÖNETİCİ ŞİFRESİ UNUTULURSA
 BİLİMSEL BAŞVURU
  Metin ve kaynaklar basvuru.js dosyasındadır. Ölçüt listeleri cekirdek.js'den okunur, ayrıca yazılmaz.
  Kılavuz güncellendiğinde metni, GOZDEN tarihini ve kaynakçayı birlikte güncelleyin.
+
+NÖBET LİSTESİ
+ İşlerin tamamlanması, devirden sonraki vital bulgular ve hekim değerlendirmeleri Icerik sayfasında devirle birlikte,
+ ayrıca zaman sırasıyla Izlem sayfasında saklanır. Izlem sayfası ilk kayıtta kendiliğinden oluşur.

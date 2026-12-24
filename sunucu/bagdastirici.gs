@@ -11,16 +11,17 @@ var TABLO = {
   Cihazlar: ['id', 'ilk'],
   Oturumlar: ['id', 'kullanici', 'rol', 'yer', 'cihaz', 'degis', 'bitis'],
   Girdiler: ['zaman', 'kisi', 'yer', 'devir', 'kat', 'vardiya', 'oda', 'bas', 'renk', 'icerik'],
-  Devirler: ['id', 'gun', 'kat', 'vardiya', 'durum', 'acan', 'acilis', 'gonderen', 'gonderenCihaz', 'gonderim', 'zamaninda', 'gerekce', 'kirmiziYok', 'alan', 'alanCihaz', 'teslim', 'tekrar', 'degerlendirme', 'eksikNot', 'k', 's', 'y', 'puan'],
+  Devirler: ['id', 'gun', 'kat', 'vardiya', 'durum', 'acan', 'acilis', 'gonderen', 'gonderenCihaz', 'gonderim', 'zamaninda', 'gerekce', 'kirmiziYok', 'alan', 'alanCihaz', 'teslim', 'tekrar', 'degerlendirme', 'eksikNot', 'k', 's', 'y', 'puan', 'acik', 'uyari'],
   Icerik: ['id', 'j1', 'j2', 'j3'],
-  Hastalar: ['devir', 'gun', 'kat', 'vardiya', 'oda', 'bas', 'yas', 'yatis', 'renk', 'bayraklar', 'tani', 'ta', 'nabiz', 'solunum', 'news2', 'spo2', 'ates', 'durum', 'isler', 'eger', 'alerji', 'haber', 'cikti', 'yazan', 'puan', 'eksik', 'sari', 'lab', 'ivedi', 'kapatma'],
+  Hastalar: ['devir', 'gun', 'kat', 'vardiya', 'oda', 'bas', 'yas', 'yatis', 'renk', 'bayraklar', 'tani', 'ta', 'nabiz', 'solunum', 'news2', 'spo2', 'ates', 'durum', 'isler', 'eger', 'alerji', 'haber', 'cikti', 'yazan', 'puan', 'eksik', 'sari', 'lab', 'ivedi', 'kapatma', 'plan', 'diyalizNot'],
+  Izlem: ['zaman', 'kisi', 'devir', 'kat', 'oda', 'bas', 'tur', 'news2', 'uyari', 'icerik'],
   Kayitlar: ['zaman', 'kullanici', 'islem', 'hedef']
 };
 function kitap_() { return SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('DEPO')); }
 function depo_() {
   var ss = kitap_(), bellek = {}, yaprak = {}, son = {}, KUCUK = { Ayarlar: 1, Kisiler: 1, Cihazlar: 1, Oturumlar: 1, Devirler: 1 };
   // Hız için her tablo istek başına en çok bir kez okunur; yazılanlar bellekte de güncellenir.
-  var sf = function (t) { if (!yaprak[t]) { yaprak[t] = ss.getSheetByName(t); genislet_(yaprak[t], t); } return yaprak[t]; };
+  var sf = function (t) { if (!yaprak[t]) { yaprak[t] = ss.getSheetByName(t); if (!yaprak[t]) { yaprak[t] = ss.insertSheet(t); yaprak[t].getRange(1, 1, 1, TABLO[t].length).setValues([TABLO[t]]).setFontWeight('bold'); yaprak[t].setFrozenRows(1); } else if (t === 'Hastalar') genislet_(yaprak[t], t); } return yaprak[t]; };
   var sonSatir = function (t) { return son[t] || (son[t] = Math.max(1, sf(t).getLastRow())); };
   // Hücreler metin biçimindedir: "=" ile başlayan yazı formüle, "3-1" tarihe dönüşmez.
   var dizi = function (t, o) { return TABLO[t].map(function (k) { return o[k] == null ? '' : String(o[k]); }); };
@@ -36,14 +37,14 @@ function depo_() {
   return {
     oku: function (t) { return tum(t).map(function (r) { return nesne(t, r); }); },
     tek: function (t, id) { var n = satir(t, id); return !n ? null : nesne(t, bellek[t] ? bellek[t][n - 2] : sf(t).getRange(n, 1, 1, TABLO[t].length).getValues()[0]); },
-    ekle: function (t, o) { var n = sonSatir(t) + 1; var m = sf(t).getMaxRows(); if (n > m) sf(t).insertRowsAfter(m, 200); /* silinen satırlar tabloyu kısaltır */ yaz(t, n, o); son[t] = n; },
+    ekle: function (t, o) { if (t === 'Devirler') genislet_(sf(t), t); var n = sonSatir(t) + 1; var m = sf(t).getMaxRows(); if (n > m) sf(t).insertRowsAfter(m, 200); /* silinen satırlar tabloyu kısaltır */ yaz(t, n, o); son[t] = n; },
     guncelle: function (t, id, o) { var n = satir(t, id); if (!n) throw new Error('kayıt yok'); yaz(t, n, o); },
     temizle: function (t, kos) { var L = this.oku(t); for (var i = L.length - 1; i >= 0; i--) if (kos(L[i])) { sf(t).deleteRow(i + 2); bellek[t].splice(i, 1); son[t] = sonSatir(t) - 1; } }
   };
 }
 // Yeni sürümde eklenen sütunları eski tabloya sona ekler; var olan kayıtlar değişmez.
 function genislet_(s, t) {
-  var n = TABLO[t].length; if (t !== 'Hastalar') return; if (s.getMaxColumns() < n) s.insertColumnsAfter(s.getMaxColumns(), n - s.getMaxColumns());
+  var n = TABLO[t].length; if (s.getMaxColumns() < n) s.insertColumnsAfter(s.getMaxColumns(), n - s.getMaxColumns());
   if (s.getLastColumn() < n) s.getRange(1, 1, 1, n).setValues([TABLO[t]]).setFontWeight('bold');
 }
 function motor_() { return DEVIR.kur(depo_(), { simdi: function () { return Date.now(); }, rast: function () { return DEVIR.sha(Utilities.getUuid() + Utilities.getUuid()); } }); }

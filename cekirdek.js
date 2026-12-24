@@ -171,12 +171,25 @@ var DEVIR = (function () {
       var nw = news(v); if (nw && nw.eksik.length) ek(0, 'NEWS2 için ' + nw.eksik.join(', '));
       if (!anlamli(h.durum)) ek(1, 'şu anki durum ve yapılanlar');
       if (!anlamli(h.haber)) ek(1, 'haberdar edilen kıdemli / uzman');
+      if (!h.plan) ek(0, 'kötüleşirse destek planı');
       if (!h.yatakBasi) ek(0, 'yatak başında devir');
     }
     return e;
   }
-  function labYazi(h) { var l = h.lab || {}; return [['K⁺', l.k], ['Na⁺', l.na], ['Ca', l.ca], ['Hb', l.hb && l.hb0 ? l.hb0 + ' → ' + l.hb : l.hb], ['pH', l.ph], ['Laktat', l.laktat]].filter(function (x) { return x[1]; }).map(function (x) { return x[0] + ' ' + x[1]; }).join(', '); }
-  var ALAN = { K: 12, S: 9, Y: 6 };
+  // Kötüleşirse uygulanacak destek planı. Tedavi kısıtlama kararı burada verilmez; karar dosyada ve sorumlu uzmandadır.
+  var PLAN = { tam: 'Tam destek; gerekirse YBÜ’ye alınır', ybu: 'YBÜ ile görüşüldü; kararı veya yatağı bekleniyor', dosya: 'Uzman kararı dosyada; kötüleşirse önce kıdemliyi ara', yok: 'Henüz görüşülmedi; kıdemliyle netleştir' };
+  // KDIGO 2012 kreatinin ölçütü. Bilgi amaçlıdır, rengi değiştirmez. Kronik hemodiyalizde hesaplanmaz.
+  function abh(h) {
+    var l = h.lab || {}, k = sayi(l.kr), b = sayi(l.kr0); if (k == null || !b || h.diyaliz === true) return null;
+    var o = k / b + 1e-9, f = k - b + 1e-9, e = o >= 3 ? 3 : o >= 2 ? 2 : o >= 1.5 || f >= 0.3 ? 1 : 0; if (e && k >= 4) e = 3;
+    return { evre: e, kat: Math.round(k / b * 10) / 10, yalnizFark: e === 1 && o < 1.5 };
+  }
+  // NEWS2 puanına göre en az izlem sıklığı (RCP 2017)
+  function izlem(v) { var n = news(v); return !n ? '' : n.puan >= 7 ? 'sürekli izlem' : n.puan >= 5 || n.uc ? 'en az saatte bir' : n.eksik.length ? '' : n.puan >= 1 ? 'en az 4-6 saatte bir' : 'en az 12 saatte bir'; }
+  // İşin saatini devrin gönderildiği güne yerleştirir: gönderimden bir saatten daha erken saat ertesi güne aittir.
+  function isZamani(d, s) { if (!/^\d\d:\d\d$/.test(s || '') || !d.gonderim) return null; var g = d.gonderim.slice(0, 10), z = Date.parse(g + 'T' + s + ':00+03:00'), y = Date.parse(d.gonderim + '+03:00'); return z < y - 3600000 ? z + 86400000 : z; }
+  function labYazi(h) { var l = h.lab || {}; return [['K⁺', l.k], ['Na⁺', l.na], ['Ca', l.ca], ['Hb', l.hb && l.hb0 ? l.hb0 + ' → ' + l.hb : l.hb], ['Kreatinin', l.kr && l.kr0 ? l.kr + ' (bazal ' + l.kr0 + ')' : l.kr], ['pH', l.ph], ['Laktat', l.laktat]].filter(function (x) { return x[1]; }).map(function (x) { return x[0] + ' ' + x[1]; }).join(', '); }
+  var ALAN = { K: 13, S: 9, Y: 6 };
   function hastaPuan(h) { var r = renk(h) || 'Y'; return Math.max(0, Math.round(100 * (1 - eksikler(h).length / ALAN[r]))); }
   function devirPuan(L) {
     var t = 0, a = 0, g = { K: 3, S: 2, Y: 1 };
@@ -188,6 +201,10 @@ var DEVIR = (function () {
     if (!/^[A-ZÇĞİÖŞÜ]{2,4}$/.test(b)) throw hata('Ad soyad yazmayın; yalnızca baş harfleri girin (2-4 harf, örneğin AK).');
     return b;
   }
+  function aralik(v, l) {
+    [['K⁺', l.k, 1, 12], ['Na⁺', l.na, 90, 200], ['Ca', l.ca, 3, 25], ['Hb', l.hb, 2, 25], ['Önceki Hb', l.hb0, 2, 25], ['Kreatinin', l.kr, 0.1, 40], ['Bazal kreatinin', l.kr0, 0.1, 40], ['pH', l.ph, 6.5, 8], ['Laktat', l.laktat, 0, 40], ['TA', v.ta, 30, 300], ['Bazal TA', v.bazalTa, 60, 260], ['Nabız', v.nabiz, 10, 300], ['Solunum', v.ss, 1, 80], ['SpO₂', v.spo2, 30, 100], ['Ateş', v.ates, 25, 45], ['Şeker', v.seker, 5, 2000]].forEach(function (x) { if (!x[1]) return; var d = sayi(x[1]); if (d == null || d < x[2] || d > x[3]) throw hata(x[0] + ' değeri olağan dışı: ' + x[1] + '. Birimi ve yazımı kontrol edin.'); });
+  }
+  function vitalAl(v) { return { saat: metin(v.saat, 5), ta: metin(v.ta, 7), nabiz: metin(v.nabiz, 4), ss: metin(v.ss, 3), spo2: metin(v.spo2, 4), o2: metin(v.o2, 20), ates: metin(v.ates, 5), seker: metin(v.seker, 5), bilinc: metin(v.bilinc, 30), bazalTa: metin(v.bazalTa, 4), hiperkapni: v.hiperkapni === true }; }
   function temizle(h, kat) {
     var v = h.vital || {}, l = h.lab || {}, id = {}; BAYRAK.forEach(function (b) { if (!b.oto && (!b.kat || b.kat === kat)) id[b.id] = 1; });
     var bas = basTemizle(h.bas);
@@ -195,17 +212,17 @@ var DEVIR = (function () {
       hid: metin(h.hid, 40), sur: h.sur | 0, oda: metin(h.oda, 12), bas: bas, yas: metin(h.yas, 3).replace(/\D/g, ''),
       yatis: /^\d{4}-\d\d-\d\d$/.test(h.yatis || '') ? h.yatis : '', tani: metin(h.tani, 200),
       bayrak: (h.bayrak || []).filter(function (x) { return id[x]; }), bayrakYok: h.bayrakYok === true, ivedi: metin(h.ivedi, 200), kapatma: metin(h.kapatma, 200), diyaliz: h.diyaliz === true, zorHava: h.zorHava === true,
-      lab: { saat: metin(l.saat, 5), k: metin(l.k, 5), na: metin(l.na, 5), ca: metin(l.ca, 5), hb: metin(l.hb, 5), hb0: metin(l.hb0, 5), ph: metin(l.ph, 5), laktat: metin(l.laktat, 5) }, renk: h.renk === 'S' || h.renk === 'Y' ? h.renk : '',
-      vital: { saat: metin(v.saat, 5), ta: metin(v.ta, 7), nabiz: metin(v.nabiz, 4), ss: metin(v.ss, 3), spo2: metin(v.spo2, 4), o2: metin(v.o2, 20), ates: metin(v.ates, 5), seker: metin(v.seker, 5), bilinc: metin(v.bilinc, 30), bazalTa: metin(v.bazalTa, 4), hiperkapni: v.hiperkapni === true },
+      lab: { saat: metin(l.saat, 5), k: metin(l.k, 5), na: metin(l.na, 5), ca: metin(l.ca, 5), hb: metin(l.hb, 5), hb0: metin(l.hb0, 5), ph: metin(l.ph, 5), laktat: metin(l.laktat, 5), kr: metin(l.kr, 5), kr0: metin(l.kr0, 5) }, plan: PLAN[h.plan] ? h.plan : '', hdn: h.diyaliz === true ? metin(h.hdn, 120) : '', renk: h.renk === 'S' || h.renk === 'Y' ? h.renk : '',
+      vital: vitalAl(v),
       durum: metin(h.durum, 600), haber: metin(h.haber, 120), alerji: metin(h.alerji, 200),
       isler: (h.isler || []).slice(0, 8).map(function (x) { return { s: metin(x.s, 5), is: metin(x.is, 160) }; }).filter(function (x) { return x.is; }),
       eger: (h.eger || []).slice(0, 6).map(function (x) { return { e: metin(x.e, 120), y: metin(x.y, 160) }; }).filter(function (x) { return x.e || x.y; }),
       yatakBasi: h.yatakBasi === true, cikti: metin(h.cikti, 30), onceki: metin(h.onceki, 1), guncel: true
     };
     if (!o.oda) throw hata('Oda numarası gerekli.');
-    [['K⁺', o.lab.k, 1, 12], ['Na⁺', o.lab.na, 90, 200], ['Ca', o.lab.ca, 3, 25], ['Hb', o.lab.hb, 2, 25], ['Önceki Hb', o.lab.hb0, 2, 25], ['pH', o.lab.ph, 6.5, 8], ['Laktat', o.lab.laktat, 0, 40], ['TA', o.vital.ta, 30, 300], ['Bazal TA', o.vital.bazalTa, 60, 260], ['Nabız', o.vital.nabiz, 10, 300], ['Solunum', o.vital.ss, 1, 80], ['SpO₂', o.vital.spo2, 30, 100], ['Ateş', o.vital.ates, 25, 45], ['Şeker', o.vital.seker, 5, 2000]].forEach(function (x) { if (!x[1]) return; var d = sayi(x[1]); if (d == null || d < x[2] || d > x[3]) throw hata(x[0] + ' değeri olağan dışı: ' + x[1] + '. Birimi ve yazımı kontrol edin.'); });
+    aralik(o.vital, o.lab);
     if (tumBayrak(o).length) o.bayrakYok = false;
-    kimlikDenetle([o.oda, o.tani, o.durum, o.haber, o.alerji, o.ivedi, o.kapatma, o.isler, o.eger]);
+    kimlikDenetle([o.oda, o.tani, o.durum, o.haber, o.alerji, o.ivedi, o.kapatma, o.isler, o.eger, o.hdn]);
     return o;
   }
 
@@ -238,7 +255,20 @@ var DEVIR = (function () {
     };
     var devirAl = function (id) { var d = depo.oku('Devirler').filter(function (x) { return x.id === id; })[0]; if (!d) throw hata('Devir bulunamadı.'); return d; };
     var gorebilir = function (u, d) { if ((u.rol === 'intern' || u.rol === 'asistan') && d.gun < gunEkle(gun(ort.simdi()), -AYAR.asistanArsivGun)) throw hata('Asistanlar son ' + AYAR.asistanArsivGun + ' günü görebilir.', 'yetki'); };
-    var paket = function (d) { var c = icerik(d.id); return { devir: d, hastalar: c.hastalar, notlar: c.notlar }; };
+    var paket = function (d) { var c = icerik(d.id), o = d.durum === 'taslak' ? null : sonDevir(d.kat); return { devir: d, hastalar: c.hastalar, notlar: c.notlar, yapilan: c.yapilan || {}, olcum: c.olcum || [], son: !!o && o.id === d.id }; };
+    var izlemSay = function (d, c) { // kat kartındaki açık iş ve uyarı sayısı
+      var n = 0; c.hastalar.forEach(function (h) { if (!h.cikti) (h.isler || []).forEach(function (x, i) { if (!(c.yapilan || {})[h.hid + '|' + i]) n++; }); });
+      d.acik = n; d.uyari = (c.olcum || []).filter(function (o) { return o.uyari.length && !o.deger; }).length; return d;
+    };
+    var acikDevir = function (u, id, hid) { // yalnızca katın son devrinde işlem yapılır
+      var d = devirAl(id), o = sonDevir(d.kat); if (d.durum === 'taslak') throw hata('Devir henüz gönderilmedi.'); if (!o || o.id !== d.id) throw hata('Bu kat için daha yeni bir devir var. Kat listesinden son devri açın.');
+      var c = icerik(d.id), h = c.hastalar.filter(function (x) { return x.hid === hid && !x.cikti; })[0]; if (!h) throw hata('Hasta bulunamadı.'); c.yapilan = c.yapilan || {}; c.olcum = c.olcum || []; return { d: d, c: c, h: h };
+    };
+    // Sonraki devrin taslağı açılmışsa yeni bilgi oraya da işlenir.
+    var taslagaIsle = function (d, hid, f) { depo.oku('Devirler').forEach(function (t) { if (t.kat !== d.kat || t.durum !== 'taslak' || t.acilis < d.gonderim) return; var c = icerik(t.id), h = c.hastalar.filter(function (x) { return x.hid === hid; })[0]; if (h) { f(h); h.oncekiNot = (h.oncekiNot || '').slice(-900); icerikYaz(t.id, c); } }); };
+    var izlemYaz = function (u, x, tur, news2, uyari, ic) { depo.ekle('Izlem', { zaman: yerel(ort.simdi()).slice(0, 19), kisi: u.id, devir: x.d.id, kat: x.d.kat, oda: x.h.oda, bas: x.h.bas, tur: tur, news2: news2, uyari: uyari, icerik: ic }); };
+    var olcumYazi = function (o) { var v = o.vital, n = news(v); return o.saat + ' ' + [n && 'NEWS2 ' + (n.eksik.length ? 'en az ' : '') + n.puan, v.ta && 'TA ' + v.ta, v.nabiz && 'nabız ' + v.nabiz, v.ss && 'solunum ' + v.ss, v.spo2 && 'SpO₂ %' + v.spo2, v.ates && 'ateş ' + v.ates, v.seker && 'şeker ' + v.seker].filter(Boolean).join(', ') + (o.deger ? '; değerlendirme: ' + o.deger.metin : ''); };
+    var ekNot = function (h, m) { h.oncekiNot = (h.oncekiNot ? h.oncekiNot + ' | ' : '') + m; };
     var sayilar = function (d, L) { var y = L.filter(function (h) { return !h.cikti; }); d.k = y.filter(function (h) { return renk(h) === 'K'; }).length; d.s = y.filter(function (h) { return renk(h) === 'S'; }).length; d.y = y.filter(function (h) { return renk(h) === 'Y'; }).length; d.puan = devirPuan(L); return d; };
     var sonDevir = function (kat) { return depo.oku('Devirler').filter(function (d) { return d.kat === kat && d.durum !== 'taslak'; }).sort(function (a, b) { return a.gonderim < b.gonderim ? 1 : -1; })[0]; };
     function oturum(t) {
@@ -291,8 +321,10 @@ var DEVIR = (function () {
         if (v) return paket(v);
         var o = sonDevir(a.kat), L = [];
         if (o) { var oc = icerik(o.id); L = oc.hastalar.filter(function (h) { return !h.cikti; }).map(function (h) {
-          var nt = oc.notlar.filter(function (n) { return n.hid === h.hid; }).map(function (n) { return n.saat + ' ' + n.metin; }).join(' | ');
-          return { hid: h.hid, sur: 0, oda: h.oda, bas: h.bas, yas: h.yas, yatis: h.yatis, tani: h.tani, alerji: h.alerji, bayrak: [], bayrakYok: false, renk: '', vital: { hiperkapni: h.vital.hiperkapni, bazalTa: h.vital.bazalTa }, lab: { hb0: o.gun >= gunEkle(g, -1) ? (h.lab || {}).hb || '' : '' }, diyaliz: h.diyaliz === true, zorHava: h.zorHava === true, oncekiVital: h.vital, oncekiLab: h.lab || {}, oncekiGun: o.gun, durum: '', haber: '', isler: h.isler, eger: h.eger, yatakBasi: false, cikti: '', onceki: renk(h), oncekiBayrak: tumBayrak(h).concat(sariBayrak(h)), oncekiNot: nt.slice(0, 600), guncel: false }; }); }
+          var yp = oc.yapilan || {}, OL = (oc.olcum || []).filter(function (x) { return x.hid === h.hid; }), so = OL[OL.length - 1], biten = [], kalan = h.isler.filter(function (x, i) { var y = yp[h.hid + '|' + i]; if (y) biten.push('✓ ' + y.saat + ' ' + x.is + (y.sonuc ? ': ' + y.sonuc : '')); return !y; });
+          var soK = so ? tumBayrak({ bayrak: [], vital: so.vital, ivedi: so.deger ? so.deger.metin : '' }) : [], eskiK = tumBayrak(h);
+          var nt = oc.notlar.filter(function (n) { return n.hid === h.hid; }).map(function (n) { return n.saat + ' ' + n.metin; }).concat(OL.map(olcumYazi), biten).join(' | ');
+          return { hid: h.hid, sur: 0, oda: h.oda, bas: h.bas, yas: h.yas, yatis: h.yatis, tani: h.tani, alerji: h.alerji, bayrak: [], bayrakYok: false, renk: '', vital: { hiperkapni: h.vital.hiperkapni, bazalTa: h.vital.bazalTa }, lab: { hb0: o.gun >= gunEkle(g, -1) ? (h.lab || {}).hb || '' : '', kr0: (h.lab || {}).kr0 || '' }, plan: h.plan || '', hdn: h.hdn || '', diyaliz: h.diyaliz === true, zorHava: h.zorHava === true, oncekiVital: so ? so.vital : h.vital, oncekiLab: h.lab || {}, oncekiGun: o.gun, durum: '', haber: '', isler: kalan, eger: h.eger, yatakBasi: false, cikti: '', onceki: soK.length ? 'K' : renk(h), oncekiBayrak: eskiK.concat(soK.filter(function (x) { return eskiK.indexOf(x) < 0; }), sariBayrak(h)), oncekiNot: nt.slice(-900), guncel: false }; }); }
         var d = { id: uid(), gun: g, kat: a.kat, vardiya: a.vardiya, durum: 'taslak', acan: u.id, acilis: yerel(ort.simdi()).slice(0, 19), gonderen: '', gonderenCihaz: '', alanCihaz: '', gonderim: '', zamaninda: '', gerekce: '', kirmiziYok: '', alan: '', teslim: '', tekrar: '', degerlendirme: '', eksikNot: '', k: 0, s: 0, y: 0, puan: '' };
         depo.ekle('Devirler', d); icerikYaz(d.id, { hastalar: L, notlar: [] }, true); izle(u.id, 'devir açıldı', d.id); return paket(d);
       },
@@ -333,8 +365,8 @@ var DEVIR = (function () {
         kimlikDenetle(ger);
         if (!a.imza) return { onay: true }; imza(u, a.imza);
         d.durum = 'gonderildi'; d.gonderen = u.id; d.gonderenCihaz = u.cihaz; d.gonderim = yerel(n).slice(0, 19); d.gerekce = kritik.length ? ger : '';
-        d.zamaninda = d.gun === gun(n) && saat(n) <= AYAR[d.vardiya + 'Son'] ? '1' : '0'; depo.guncelle('Devirler', d.id, sayilar(d, c.hastalar));
-        c.hastalar.forEach(function (h) { depo.ekle('Hastalar', { devir: d.id, gun: d.gun, kat: d.kat, vardiya: d.vardiya, oda: h.oda, bas: h.bas, yas: h.yas, yatis: h.yatis, renk: h.cikti ? 'çıktı' : renk(h), bayraklar: tumBayrak(h).join(', '), sari: sariBayrak(h).join(', '), lab: labYazi(h), ivedi: h.ivedi, kapatma: h.kapatma, tani: h.tani, ta: h.vital.ta, nabiz: h.vital.nabiz, solunum: h.vital.ss, news2: (news(h.vital) || {}).puan, spo2: h.vital.spo2, ates: h.vital.ates, durum: h.durum, isler: h.isler.map(function (x) { return x.s + ' ' + x.is; }).join(' | '), eger: h.eger.map(function (x) { return x.e + ' → ' + x.y; }).join(' | '), alerji: h.alerji, haber: h.haber, cikti: h.cikti, yazan: h.yazan, puan: h.cikti ? '' : hastaPuan(h), eksik: h.cikti ? '' : eksikler(h).map(function (x) { return x.ad; }).join(', ') }); });
+        izlemSay(d, c); d.zamaninda = d.gun === gun(n) && saat(n) <= AYAR[d.vardiya + 'Son'] ? '1' : '0'; depo.guncelle('Devirler', d.id, sayilar(d, c.hastalar));
+        c.hastalar.forEach(function (h) { depo.ekle('Hastalar', { devir: d.id, gun: d.gun, kat: d.kat, vardiya: d.vardiya, oda: h.oda, bas: h.bas, yas: h.yas, yatis: h.yatis, renk: h.cikti ? 'çıktı' : renk(h), bayraklar: tumBayrak(h).join(', '), sari: sariBayrak(h).join(', '), lab: labYazi(h), ivedi: h.ivedi, kapatma: h.kapatma, tani: h.tani, ta: h.vital.ta, nabiz: h.vital.nabiz, solunum: h.vital.ss, news2: (news(h.vital) || {}).puan, spo2: h.vital.spo2, ates: h.vital.ates, durum: h.durum, isler: h.isler.map(function (x) { return x.s + ' ' + x.is; }).join(' | '), eger: h.eger.map(function (x) { return x.e + ' → ' + x.y; }).join(' | '), alerji: h.alerji, haber: h.haber, cikti: h.cikti, plan: PLAN[h.plan] || '', diyalizNot: h.hdn || '', yazan: h.yazan, puan: h.cikti ? '' : hastaPuan(h), eksik: h.cikti ? '' : eksikler(h).map(function (x) { return x.ad; }).join(', ') }); });
         izle(u.id, 'devri verdi (onay)', d.id); return paket(d);
       },
       teslim: function (u, a) {
@@ -352,7 +384,36 @@ var DEVIR = (function () {
       not: function (u, a) {
         var d = devirAl(a.id), c = icerik(d.id), m = metin(a.metin, 400); gorebilir(u, d); if (d.durum === 'taslak') throw hata('Devir henüz gönderilmedi.');
         if (m.length < 5) throw hata('Notu yazın.'); kimlikDenetle(m); if (!c.hastalar.some(function (h) { return h.hid === a.hid; })) throw hata('Hasta seçin.');
-        c.notlar.push({ hid: a.hid, gun: gun(ort.simdi()), saat: saat(ort.simdi()), kim: u.id, metin: m }); icerikYaz(d.id, c); izle(u.id, 'ek not', d.id); return paket(d);
+        c.notlar.push({ hid: a.hid, gun: gun(ort.simdi()), saat: saat(ort.simdi()), kim: u.id, metin: m }); icerikYaz(d.id, c); izle(u.id, 'ek not', d.id);
+        taslagaIsle(d, a.hid, function (h) { ekNot(h, saat(ort.simdi()) + ' ' + m); }); return paket(d);
+      },
+      is: function (u, a) { // devirdeki işi yapıldı işaretler veya işareti geri alır
+        yetki(u, ['intern', 'asistan', 'hoca', 'yonetici']);
+        var x = acikDevir(u, a.id, a.hid), i = a.i | 0, w = (x.h.isler || [])[i], k = a.hid + '|' + i, m = metin(a.sonuc, 200); if (!w) throw hata('İş bulunamadı.'); kimlikDenetle(m);
+        if (a.geri === true) { if (!x.c.yapilan[k]) throw hata('Bu iş zaten açık.'); delete x.c.yapilan[k]; }
+        else { if (x.c.yapilan[k]) throw hata('Bu iş ' + x.c.yapilan[k].saat + '’de ' + x.c.yapilan[k].kim + ' tarafından tamamlanmış. Sayfayı yenileyin.'); x.c.yapilan[k] = { kim: u.id, saat: saat(ort.simdi()), sonuc: m }; }
+        icerikYaz(x.d.id, x.c); depo.guncelle('Devirler', x.d.id, izlemSay(x.d, x.c)); izle(u.id, a.geri === true ? 'işi yeniden açtı' : 'işi tamamladı', x.d.id + ' / ' + x.h.oda + ': ' + w.is); izlemYaz(u, x, a.geri === true ? 'iş geri açıldı' : 'iş tamamlandı', '', '', w.s + ' ' + w.is + (m ? ': ' + m : ''));
+        taslagaIsle(x.d, a.hid, function (h) { if (h.guncel) return; if (a.geri === true) h.isler.push({ s: w.s, is: w.is }); else h.isler = h.isler.filter(function (y) { return y.is !== w.is || y.s !== w.s; }); ekNot(h, (a.geri === true ? '✗ ' : '✓ ') + saat(ort.simdi()) + ' ' + w.is + (m ? ': ' + m : '')); }); return paket(x.d);
+      },
+      olcum: function (u, a) { // devirden sonraki vital bulgular; yeni kırmızı ölçüt hekim değerlendirene kadar uyarı verir
+        yetki(u, ['intern', 'asistan', 'hoca', 'yonetici']);
+        var x = acikDevir(u, a.id, a.hid), v = vitalAl(a.vital || {}), L = x.c.olcum.filter(function (o) { return o.hid === a.hid; }), on = L.length ? L[L.length - 1].vital : x.h.vital || {}; aralik(v, {}); kimlikDenetle(v.o2);
+        if (!['ta', 'nabiz', 'ss', 'spo2', 'ates', 'seker', 'bilinc'].some(function (k) { return v[k]; })) throw hata('En az bir ölçüm girin.');
+        v.bazalTa = (x.h.vital || {}).bazalTa || ''; v.hiperkapni = (x.h.vital || {}).hiperkapni === true; v.saat = saat(ort.simdi());
+        if (L.length > 39) throw hata('Bu devirde bir hasta için en çok 40 ölçüm girilebilir.');
+        var B = tumBayrak({ bayrak: [], vital: v }), eski = tumBayrak({ bayrak: x.h.bayrak || [], vital: on, lab: x.h.lab, diyaliz: x.h.diyaliz }), n = news(v), n0 = news(on), acikVar = L.some(function (o) { return o.uyari.length && !o.deger; });
+        var yeni = B.filter(function (b) { return eski.indexOf(b) < 0; }); if (!yeni.length && (acikVar || n && n0 && n.puan > n0.puan)) yeni = B;
+        x.c.olcum.forEach(function (o) { if (o.hid === a.hid && o.uyari.length && !o.deger && yeni.length) o.deger = { kim: '', saat: v.saat, metin: 'yerine yeni ölçüm girildi' }; });
+        x.c.olcum.push({ oid: uid(), hid: a.hid, gun: gun(ort.simdi()), saat: v.saat, kim: u.id, vital: v, uyari: yeni, deger: null });
+        var o = x.c.olcum[x.c.olcum.length - 1]; icerikYaz(x.d.id, x.c); depo.guncelle('Devirler', x.d.id, izlemSay(x.d, x.c)); izle(u.id, 'yeni vital girdi', x.d.id + ' / ' + x.h.oda); izlemYaz(u, x, 'ölçüm', n ? n.puan : '', yeni.join(', '), JSON.stringify(v));
+        taslagaIsle(x.d, a.hid, function (h) { ekNot(h, olcumYazi(o)); if (h.guncel) return; h.oncekiVital = v; if (B.length) { h.onceki = 'K'; h.oncekiBayrak = B.concat((h.oncekiBayrak || []).filter(function (b) { return B.indexOf(b) < 0; })); } }); return paket(x.d);
+      },
+      degerlendir: function (u, a) {
+        if (u.rol === 'intern') throw hata('Uyarıyı yalnızca hekim kapatabilir. Sorumlu asistana haber verin.', 'yetki');
+        var x = acikDevir(u, a.id, a.hid), o = x.c.olcum.filter(function (y) { return y.oid === a.oid && y.hid === a.hid; })[0], m = metin(a.metin, 300); if (!o || !o.uyari.length) throw hata('Uyarı bulunamadı.'); if (o.deger) throw hata('Bu uyarı zaten değerlendirilmiş. Sayfayı yenileyin.');
+        if (m.length < 8) throw hata('Değerlendirmeyi yazın: ne bulundu, ne yapıldı, kime danışıldı?'); kimlikDenetle(m); o.deger = { kim: u.id, saat: saat(ort.simdi()), metin: m };
+        icerikYaz(x.d.id, x.c); depo.guncelle('Devirler', x.d.id, izlemSay(x.d, x.c)); izle(u.id, 'uyarıyı değerlendirdi', x.d.id + ' / ' + x.h.oda + ': ' + m); izlemYaz(u, x, 'değerlendirme', '', o.uyari.join(', '), m);
+        taslagaIsle(x.d, a.hid, function (h) { ekNot(h, o.deger.saat + ' değerlendirme: ' + m); }); return paket(x.d);
       },
       aktar: function (u, a) { // dosya dışarı alınmadan önce kayda geçer
         var d = devirAl(a.id); gorebilir(u, d); if (a.tur !== 'pdf' && a.tur !== 'docx') throw hata('Dosya türü geçersiz.');
@@ -373,7 +434,7 @@ var DEVIR = (function () {
           ['sabah', 'aksam'].forEach(function (v) { if (v === 'aksam' && haftaSonu(g) && !AYAR.haftaSonuAksam) return;
             if (g === ilkGun && v === 'sabah' && !D.some(function (x) { return x.gun === g && x.vardiya === 'sabah'; })) return;
             var gec = g < b || saat(ort.simdi()) > AYAR[v + 'Son'];
-            izg.push({ gun: g, vardiya: v, katlar: KATLAR.map(function (k) { var d = D.filter(function (x) { return x.gun === g && x.kat === k.id && x.vardiya === v; })[0]; return d ? { id: d.id, durum: d.durum, zamaninda: d.zamaninda, puan: d.puan } : { durum: gec ? 'yok' : 'bekleniyor' }; }) }); }); }
+            izg.push({ gun: g, vardiya: v, katlar: KATLAR.map(function (k) { var d = D.filter(function (x) { return x.gun === g && x.kat === k.id && x.vardiya === v; })[0]; return d ? { id: d.id, durum: d.durum, zamaninda: d.zamaninda, puan: d.puan, acik: d.acik } : { durum: gec ? 'yok' : 'bekleniyor' }; }) }); }); }
         if (u.rol === 'yonetici') {
           var p = function (id) { return P[id] = P[id] || { id: id, gonderdi: 0, puanT: 0, zam: 0, gerekceli: 0, eksikBildirim: 0, onaysiz: 0, aldi: 0, hasta: 0, hPuanT: 0 }; };
           D.forEach(function (d) { if (d.durum === 'taslak') return; var x = p(d.gonderen); x.gonderdi++; x.puanT += Number(d.puan); x.zam += Number(d.zamaninda); if (d.gerekce) x.gerekceli++; if (d.degerlendirme === 'eksik') x.eksikBildirim++; if (d.alan) p(d.alan).aldi++; else x.onaysiz++;
@@ -402,6 +463,6 @@ var DEVIR = (function () {
       }
     };
   }
-  return { KATLAR: KATLAR, VARDIYA: VARDIYA, AYAR: AYAR, BAYRAK: BAYRAK, ROL: ROL, YERLER: YERLER, basTemizle: basTemizle, kur: kur, news: news, oksijen: oksijen, sayi: sayi, oab: oab, sariBayrak: sariBayrak, ivediGerek: ivediGerek, kapatmaGerek: kapatmaGerek, labYazi: labYazi, KRONIK: KRONIK, renk: renk, tumBayrak: tumBayrak, vitalBayrak: vitalBayrak, taramaTamam: taramaTamam, eksikler: eksikler, hastaPuan: hastaPuan, gun: gun, saat: saat, gunEkle: gunEkle, haftaSonu: haftaSonu, sha: sha };
+  return { PLAN: PLAN, abh: abh, izlem: izlem, isZamani: isZamani, KATLAR: KATLAR, VARDIYA: VARDIYA, AYAR: AYAR, BAYRAK: BAYRAK, ROL: ROL, YERLER: YERLER, basTemizle: basTemizle, kur: kur, news: news, oksijen: oksijen, sayi: sayi, oab: oab, sariBayrak: sariBayrak, ivediGerek: ivediGerek, kapatmaGerek: kapatmaGerek, labYazi: labYazi, KRONIK: KRONIK, renk: renk, tumBayrak: tumBayrak, vitalBayrak: vitalBayrak, taramaTamam: taramaTamam, eksikler: eksikler, hastaPuan: hastaPuan, gun: gun, saat: saat, gunEkle: gunEkle, haftaSonu: haftaSonu, sha: sha };
 })();
 if (typeof module !== 'undefined') module.exports = DEVIR;
