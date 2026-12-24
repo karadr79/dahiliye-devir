@@ -1,7 +1,7 @@
 /* Dahiliye Devir - arayüz */
 (function () {
   'use strict';
-  var SURUM = '17 (24.12.2026)';
+  var SURUM = '18 (24.12.2026)';
   var A = document.getElementById('uyg'), N = document.getElementById('nav'), S = { jeton: null, ben: null, gor: 'ana', d: null, h: null }, deneme = !SUNUCU, motor, DENEME_SIFRE, sonHareket = Date.now();
   var e = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var q = function (s, k) { return (k || A).querySelector(s); }, qa = function (s, k) { return Array.prototype.slice.call((k || A).querySelectorAll(s)); };
@@ -344,7 +344,6 @@
     t = 0;
   }
   if (deneme) { denemeKur(); document.getElementById('den').hidden = false; }
-  else if (typeof PILOT !== 'undefined' && PILOT) { var pb = document.getElementById('den'); pb.hidden = false; pb.firstElementChild.innerHTML = '<b>Pilot dönem.</b> Kayıtlar saklanır ve tüm ekip görür. Hastane onayı tamamlanana kadar gerçek hasta bilgisi girmeyin; uydurma hasta kullanın.'; }
   // Son işlemden 5 dakika geçmediyse yenileme veya uygulamaya dönüşte yeniden giriş istenmez.
   var ot = AN.al('oturum');
   if (ot && ot.jeton && Date.now() - ot.an < BOS_DK * 60000) { S.jeton = ot.jeton; S.ben = ot.ben; sonHareket = Date.now(); ana(); }
