@@ -11,17 +11,18 @@ var TABLO = {
   Cihazlar: ['id', 'ilk'],
   Oturumlar: ['id', 'kullanici', 'rol', 'yer', 'cihaz', 'degis', 'bitis'],
   Girdiler: ['zaman', 'kisi', 'yer', 'devir', 'kat', 'vardiya', 'oda', 'bas', 'renk', 'icerik'],
-  Devirler: ['id', 'gun', 'kat', 'vardiya', 'durum', 'acan', 'acilis', 'gonderen', 'gonderenCihaz', 'gonderim', 'zamaninda', 'gerekce', 'kirmiziYok', 'alan', 'alanCihaz', 'teslim', 'tekrar', 'degerlendirme', 'eksikNot', 'k', 's', 'y', 'puan', 'acik', 'uyari'],
+  Devirler: ['id', 'gun', 'kat', 'vardiya', 'durum', 'acan', 'acilis', 'gonderen', 'gonderenCihaz', 'gonderim', 'zamaninda', 'gerekce', 'kirmiziYok', 'alan', 'alanCihaz', 'teslim', 'tekrar', 'degerlendirme', 'eksikNot', 'k', 's', 'y', 'puan', 'acik', 'uyari', 'tekrar'],
   Icerik: ['id', 'j1', 'j2', 'j3'],
-  Hastalar: ['devir', 'gun', 'kat', 'vardiya', 'oda', 'bas', 'yas', 'yatis', 'renk', 'bayraklar', 'tani', 'ta', 'nabiz', 'solunum', 'news2', 'spo2', 'ates', 'durum', 'isler', 'eger', 'alerji', 'haber', 'cikti', 'yazan', 'puan', 'eksik', 'sari', 'lab', 'ivedi', 'kapatma', 'plan', 'diyalizNot'],
-  Izlem: ['zaman', 'kisi', 'devir', 'kat', 'oda', 'bas', 'tur', 'news2', 'uyari', 'icerik'],
+  Hastalar: ['devir', 'gun', 'kat', 'vardiya', 'oda', 'bas', 'yas', 'yatis', 'renk', 'bayraklar', 'tani', 'ta', 'nabiz', 'solunum', 'news2', 'spo2', 'ates', 'durum', 'isler', 'eger', 'alerji', 'haber', 'cikti', 'yazan', 'puan', 'eksik', 'sari', 'lab', 'ivedi', 'kapatma', 'plan', 'diyalizNot', 'hasta', 'oncelik', 'indirme'],
+  Izlem: ['zaman', 'kisi', 'devir', 'kat', 'oda', 'bas', 'tur', 'news2', 'uyari', 'icerik', 'hasta', 'otoRisk', 'oncelik'],
+  RiskKararlari: ['zaman', 'devir', 'gun', 'kat', 'vardiya', 'hasta', 'oda', 'bas', 'islem', 'news2', 'news2Eksik', 'otoRisk', 'otoOlcut', 'oncekiOncelik', 'yeniOncelik', 'neden', 'aciklama', 'olcumDogrulama', 'sinirlar', 'tekrar', 'kim', 'rol', 'degerler'],
   Kayitlar: ['zaman', 'kullanici', 'islem', 'hedef']
 };
 function kitap_() { return SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('DEPO')); }
 function depo_() {
   var ss = kitap_(), bellek = {}, yaprak = {}, son = {}, KUCUK = { Ayarlar: 1, Kisiler: 1, Cihazlar: 1, Oturumlar: 1, Devirler: 1 };
   // Hız için her tablo istek başına en çok bir kez okunur; yazılanlar bellekte de güncellenir.
-  var sf = function (t) { if (!yaprak[t]) { yaprak[t] = ss.getSheetByName(t); if (!yaprak[t]) { yaprak[t] = ss.insertSheet(t); yaprak[t].getRange(1, 1, 1, TABLO[t].length).setValues([TABLO[t]]).setFontWeight('bold'); yaprak[t].setFrozenRows(1); } else if (t === 'Hastalar') genislet_(yaprak[t], t); } return yaprak[t]; };
+  var sf = function (t) { if (!yaprak[t]) { yaprak[t] = ss.getSheetByName(t); if (!yaprak[t]) { yaprak[t] = ss.insertSheet(t); yaprak[t].getRange(1, 1, 1, TABLO[t].length).setValues([TABLO[t]]).setFontWeight('bold'); yaprak[t].setFrozenRows(1); } else if (t === 'Hastalar' || t === 'Izlem') genislet_(yaprak[t], t); } return yaprak[t]; };
   var sonSatir = function (t) { return son[t] || (son[t] = Math.max(1, sf(t).getLastRow())); };
   // Hücreler metin biçimindedir: "=" ile başlayan yazı formüle, "3-1" tarihe dönüşmez.
   var dizi = function (t, o) { return TABLO[t].map(function (k) { return o[k] == null ? '' : String(o[k]); }); };

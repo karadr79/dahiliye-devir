@@ -56,5 +56,38 @@ for(const [b,rol] of [['QA','asistan'],['QB','intern'],['QC','hoca']]){const j=o
 ok({islem:'sifreBelirle',jeton:y,hangi:'ekip',yeni:'yeni-ekip',mevcut:'YoneticiSinama1'});no({islem:'ozet',jeton:a2},/Oturum/);no(G('BC','2',c2),/ilk giriş/);ok(G('BC','2',c2,{sifre:'yeni-ekip'}));
 for(let i=0;i<10;i++)no(G('XX','2',R(),{sifre:'tahmin'+i}),/yanlış/);no(G('XX','2',R(),{sifre:'yeni-ekip'}),/15 dakika/);ok(G('BC','2',c2)); // tanınan cihaz kilitten etkilenmez
 t=Date.parse('2027-01-09T14:00:00Z');y=YG();no({islem:'ac',jeton:y,kat:'1',vardiya:'aksam'},/Hafta sonu/);a2=ok(G('BC','2',c2)).jeton;no({islem:'getir',jeton:a2,id},/son 7/);ok({islem:'getir',jeton:y,id});
+{ // hekim önceliği
+t=Date.parse('2027-01-12T13:30:00Z');const j=ok(G('DD','3',c2,{sifre:'yeni-ekip'})).jeton,ji=ok(G('SN','3',c2,{rol:'intern'})).jeton;let e=ok({islem:'ac',jeton:j,kat:'3',vardiya:'aksam'});const id=e.devir.id;
+const HH=o=>({oda:'301',bas:'MY',yas:'70',tani:'KY',alerji:'Yok',durum:'Bazal hipotansiyon',haber:'Dr X',isler:[{s:'20:00',is:'TA'}],eger:[{e:'TA < 80',y:'ara'}],yatakBasi:true,plan:'tam',...o});
+const V=o=>({saat:'16:00',ta:'88/50',nabiz:'80',ss:'16',spo2:'97',o2:'yok',ates:'36,8',bilinc:'Uyanık',...o});
+const koy=(oda,o)=>{e=ok({islem:'hasta',jeton:j,id,hasta:HH({oda,...o})});return e.hastalar.find(h=>h.oda===oda)},bul=oda=>e.hastalar.find(h=>h.oda===oda),O=h=>D.oncelik(h,e.olcum.filter(x=>x.hid===h.hid),t);
+const I=(h,o,k=j)=>({islem:'indir',jeton:k,id,hid:h.hid,neden:'bazal',dogrulama:'yok',guvenli:true,tekrar:'22:00',imza:'DD',...o});
+let h=koy('301',{vital:V()});as.equal(O(h).renk,'K');
+no(I(h,{},ji),/yalnızca hekim/);no(I(h,{neden:'x'}),/Gerekçe/);no(I(h,{neden:'constructor'}),/Gerekçe/);no(I(h,{neden:'diger'}),/zorunlu/);no(I(h,{neden:'uzman'}),/uzmanı/);no(I(h,{dogrulama:'bekliyor'}),/önce doğrulayın/);no(I(h,{dogrulama:''}),/şüphesi/);no(I(h,{guvenli:false}),/Acil/);no(I(h,{tekrar:''}),/saatini/);no(I(h,{tekrar:'08:00'}),/12 saat/);no(I(h,{imza:'ZZ'}),/kendi baş/);no(I(h,{sinir:{'ta-alt':'95'}}),/çelişiyor/);
+e=ok(I(h,{sinir:{'ta-alt':'80','oab-alt':'55'}}));h=bul('301');as.equal(D.renk(h),'K');as.equal(D.otoRisk(h,[]),'K');as.equal(O(h).renk,'S');as.equal(e.devir.k,'0'*1);as.equal(D.news(h.vital).puan,3);no(I(h),/kırmızı değil/);
+// kilitler
+const kilitli=(oda,o,re)=>no(I(koy(oda,o)),re);
+kilitli('302',{vital:V({ta:'88/50',nabiz:'115',ss:'22'})},/NEWS2/);kilitli('303',{vital:V({ta:'120/80'}),lab:{k:'6,5'}},/6,5/);kilitli('304',{vital:V({ta:'120/80'}),bayrak:['elektrolit'],lab:{k:'6,1'}},/elle/);kilitli('305',{vital:V({ta:'120/80',bilinc:'Yeni konfüzyon'})},/bilinç/);kilitli('306',{vital:V({ta:'120/80',seker:'48'})},/hipoglisemi/);kilitli('307',{vital:V({ta:'120/80'}),bayrak:['nefro']},/diyaliz/);kilitli('308',{vital:V({ta:'120/80'}),bayrak:['kanama']},/kanama/);kilitli('309',{vital:V({ta:'120/80'}),bayrak:['dolasim']},/instabilite/);kilitli('310',{vital:V({ta:'120/80',spo2:'86'})},/Solunum/);kilitli('311',{vital:V({ta:'120/80'}),bayrak:['gogus']},/aritmi/);kilitli('312',{vital:V({ta:'120/80'}),lab:{laktat:'4,5'}},/Hipoperf/);
+for(const b of D.BAYRAK.filter(b=>b.r==='K'&&!b.oto&&!['endise'].includes(b.id)))as(D.kilit({bayrak:[b.id],vital:V({ta:'120/80'})},[]).length,b.id+' elle işaretliyken kilitli olmalı');
+e=ok(I(koy('313',{vital:V({ta:'120/80'}),lab:{na:'118'}})));as.equal(O(bul('313')).renk,'S');e=ok(I(koy('314',{vital:V({ta:'120/80',spo2:'90'})})));e=ok(I(koy('315',{vital:V({ta:'120/80'}),bayrak:['endise']})));
+// taslakta kötüleşme: yeni ölçüt ve sınır aşımı
+let k=bul('313');e=ok({islem:'hasta',jeton:j,id,hasta:{...k,lab:{na:'117'}}});as.equal(O(bul('313')).renk,'K');as(/kötüleşti/.test(bul('313').ind.bitis.neden));
+k=bul('314');e=ok({islem:'hasta',jeton:j,id,hasta:{...k,bayrak:['sepsis']}});as(/Yeni kırmızı/.test(bul('314').ind.bitis.neden));as.equal(O(bul('314')).renk,'K');
+// kırmızıdan doğrudan yeşile geçiş yok
+k=bul('303');no({islem:'hasta',jeton:j,id,hasta:{...k,lab:{k:'4,8'},bayrakYok:true,renk:'Y',kapatma:'Hemolizli örnekti, yinelendi'}},/doğrudan yeşile/);e=ok({islem:'hasta',jeton:j,id,hasta:{...k,lab:{k:'4,8'},bayrakYok:true,renk:'S',kapatma:'Hemolizli örnekti, yinelendi'}});as.equal(O(bul('303')).renk,'S');
+for(const o of ['302','304','305','306','307','308','309','310','311','312','314'])e=ok({islem:'hasta',jeton:j,id,hasta:{...bul(o),cikti:'Nakil'}});
+e=ok({islem:'gonder',jeton:j,id,imza:'DD',gerekce:'Sınama için gönderildi'});as.equal(e.devir.durum,'gonderildi');as.equal(e.devir.k,1);
+// ölçüm: aynı değer korunur, sınır altı düşürür
+h=bul('301');const M=(vital,lab)=>ok({islem:'olcum',jeton:ji,id,hid:h.hid,vital,lab});e=M({ta:'84/48'});as.equal(O(bul('301')).renk,'S');e=M({ta:'78/45'});as.equal(O(bul('301')).renk,'K');as(/Sistolik TA 78/.test(bul('301').ind.bitis.neden));as.equal(e.devir.uyari,1);no(I(h),/uyarısı/);e=M({ta:'90/55'});as.equal(O(bul('301')).renk,'K');e=ok({islem:'degerlendir',jeton:j,id,hid:h.hid,oid:e.olcum.filter(x=>x.uyari.length&&!x.deger).pop().oid,metin:'Görüldü, bazaline döndü'});as.equal(e.devir.uyari,0);as.equal(O(bul('301')).renk,'K'); // düzelse de kendiliğinden inmez
+e=ok(I(h));as.equal(O(bul('301')).renk,'S');e=M({},{k:'6,6'});as.equal(O(bul('301')).renk,'K');as.equal(e.devir.uyari,1);no(I(h),/6,5/);
+// süre dolması
+h=bul('315');as.equal(O(h).renk,'S');const t0=t;t=Date.parse('2027-01-12T19:00:01Z');as.equal(O(h).renk,'K');let oz=ok({islem:'ozet',jeton:j}).katlar.find(x=>x.id==='3').son;as(oz.doldu>=1);e=ok({islem:'getir',jeton:j,id});as(/süresi doldu/.test(bul('315').ind.bitis.neden));t=t0;as.equal(O(bul('315')).renk,'K'); // kalıcı
+// yükseltme: intern de yapar
+h=bul('303');e=ok({islem:'yukselt',jeton:ji,id,hid:h.hid,aciklama:'Hasta soluk görünüyor'});as.equal(O(bul('303')).renk,'K');as.equal(O(bul('303')).oto,'S');no({islem:'yukselt',jeton:ji,id,hid:h.hid,aciklama:'tekrar yükselt'},/zaten/);e=ok(I(h,{tekrar:'18:00'}));as.equal(O(bul('303')).renk,'S');
+// kayıt
+const R=dp.oku('RiskKararlari');as(R.some(x=>x.islem==='indirme'&&x.otoRisk==='K'&&x.yeniOncelik==='S'&&x.news2!==''&&x.tekrar&&x.kim==='DD'&&x.rol==='asistan'));as(R.filter(x=>x.islem==='otomatik geri dönüş'&&x.kim==='sistem').length>=4);as(R.some(x=>x.islem==='yükseltme'&&x.rol==='intern'));as(R.some(x=>/süresi doldu/.test(x.aciklama)&&x.zaman==='2027-01-12T22:00:00'));
+// sonraki devir: karar taşınmaz, yeniden değerlendirilir
+t=Date.parse('2027-01-13T04:30:00Z');const j2=ok(G('DD','3',c2)).jeton;const g2=ok({islem:'ac',jeton:j2,kat:'3',vardiya:'sabah'});for(const x of g2.hastalar){as(!x.ind);as(!x.guncel)}as(g2.hastalar.find(x=>x.oda==='301').oncekiInd.kim==='DD');as.equal(g2.hastalar.find(x=>x.oda==='301').onceki,'K');
+y=ok(G('EK','diger',cy,{yonetici:true,sifre:'YoneticiSinama1'})).jeton;}
 const L=ok({islem:'kisiler',jeton:y});as(!/ozet|tuz/.test(JSON.stringify(L)));as(L.hareket.some(h=>h.islem==='giriş'));as(!JSON.stringify(dp.T).includes('yeni-ekip'));
 console.log('tüm sınamalar geçti, giriş kaydı:',dp.oku('Kayitlar').filter(k=>k.islem==='giriş').length);

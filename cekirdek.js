@@ -11,7 +11,7 @@ var DEVIR = (function () {
   var VARDIYA = { aksam: 'Akşam devri', sabah: 'Sabah devri' };
   // Devir saatleri: sabah 08:00, akşam 17:00. Hafta sonu 24 saat nöbet: yalnızca sabah devri vardır.
   // Bu saatten sonra gönderilen devir "geç" sayılır. (30 dakika pay bırakılmıştır.)
-  var AYAR = { aksamSon: '17:30', sabahSon: '08:30', haftaSonuAksam: false, oturumSaat: 12, asistanArsivGun: 7 };
+  var AYAR = { aksamSon: '17:30', sabahSon: '08:30', haftaSonuAksam: false, oturumSaat: 12, indirmeSaat: 12, asistanArsivGun: 7 };
 
   /* Ölçütler. r: 'K' = acil değerlendirme veya müdahale gerektirir, 'S' = stabil ama yakın izlem gerektirir.
      oto: girilen değerlerden kendiliğinden işaretlenir. ivedi: hekim değerlendirmesi yazılmazsa hasta kırmızı kalır.
@@ -151,6 +151,61 @@ var DEVIR = (function () {
   function taramaTamam(h) { return tumBayrak(h).length > 0 || h.bayrakYok === true; }
   // Yalnızca 'ivedi' yüzünden kırmızı olan hasta, değerlendirme yazılınca sarıya iner.
   function renk(h) { return tumBayrak(h).length ? 'K' : sariBayrak(h).length || h.zorHava || h.renk === 'S' ? 'S' : h.renk === 'Y' ? 'Y' : ''; }
+  /* ---- hekim önceliği ----
+     Otomatik risk (renk) ve NEWS2 hiçbir zaman değiştirilmez. Hekim kararı h.ind (kırmızıdan sarıya, süreli) ve h.yuk (yükseltme) alanlarında ayrı durur. */
+  var NEDEN = { bazal: 'Hastanın bilinen bazal değeri', kronik: 'Kronik ve stabil klinik durum', yanit: 'Tedavi başlandı ve klinik yanıt alındı', plan: 'Gerekli müdahale planlandı ve güvenli izlem sağlandı', uzman: 'Uzman hekim değerlendirmesi', diger: 'Diğer' };
+  // Son ölçümleri devirdeki değerlerin üzerine koyar.
+  function hal(h, OL) {
+    var v = {}, l = {}, k, bos = function (x) { return x == null || x === ''; };
+    for (k in h.vital || {}) v[k] = h.vital[k]; for (k in h.lab || {}) l[k] = h.lab[k];
+    (OL || []).forEach(function (o) { for (k in o.vital || {}) if (!bos(o.vital[k]) && k !== 'hiperkapni') v[k] = o.vital[k]; for (k in o.lab || {}) if (!bos(o.lab[k])) l[k] = o.lab[k]; });
+    var y = {}; for (k in h) y[k] = h[k]; y.vital = v; y.lab = l; return y;
+  }
+  function otoOlcut(h, OL) { var y = hal(h, OL), so = (OL || [])[(OL || []).length - 1]; if (so && so.deger && so.deger.kim) y.ivedi = so.deger.metin; return tumBayrak(y); }
+  function otoRisk(h, OL) { return otoOlcut(h, OL).length ? 'K' : renk(hal(h, OL)) || 'S'; }
+  // Kararın bağlı olduğu değerler: bu sınır aşılırsa indirme kendiliğinden biter.
+  function sinirAlan(h, OL) {
+    var y = hal(h, OL), v = y.vital, l = y.lab, L = [], ek = function (k, ad, yon, d) { L.push({ k: k, ad: ad, yon: yon, d: d }); }, ta = sayi(v.ta), m = oab(v), nb = sayi(v.nabiz), sp = sayi(v.spo2), k = sayi(l.k), na = sayi(l.na), ca = sayi(l.ca);
+    if (ta != null && (ta <= 90 || m != null && m < 65)) ek('ta', 'Sistolik TA', 'alt', ta); if (m != null && m < 65) ek('oab', 'OAB', 'alt', m); if (ta != null && ta >= 220) ek('ta', 'Sistolik TA', 'ust', ta);
+    if (nb != null && nb <= 40) ek('nabiz', 'Nabız', 'alt', nb); if (nb != null && nb >= 131) ek('nabiz', 'Nabız', 'ust', nb); if (sp != null && sp <= 91) ek('spo2', 'SpO₂', 'alt', sp);
+    if (k != null && k <= 2.5) ek('k', 'K⁺', 'alt', k); if (k != null && k >= 6) ek('k', 'K⁺', 'ust', k); if (na != null && na < 120) ek('na', 'Na⁺', 'alt', na); if (na != null && na >= 160) ek('na', 'Na⁺', 'ust', na); if (ca != null && ca >= 14) ek('ca', 'Düzeltilmiş Ca', 'ust', ca);
+    return L;
+  }
+  function sinirAsildi(h, OL, S) {
+    var y = hal(h, OL), g = { ta: sayi(y.vital.ta), oab: oab(y.vital), nabiz: sayi(y.vital.nabiz), spo2: sayi(y.vital.spo2), k: sayi(y.lab.k), na: sayi(y.lab.na), ca: sayi(y.lab.ca) };
+    return (S || []).filter(function (x) { var d = g[x.k]; return d != null && (x.yon === 'alt' ? d < x.d : d > x.d); }).map(function (x) { return x.ad + ' ' + String(g[x.k]).replace('.', ','); });
+  }
+  // İndirmeye kapalı aktif durumlar. Yalnızca sayısal eşikten gelen dolaşım, SpO₂ 88-91 ve elektrolit ölçütleri ile "endişe" ölçütü indirilebilir.
+  function kilit(h, OL) {
+    var y = hal(h, OL), v = y.vital, l = y.lab, el = h.bayrak || [], n = news(v), k = sayi(l.k), ss = sayi(v.ss), sp = sayi(v.spo2), L = [], B = otoOlcut(h, OL), ad = {}; BAYRAK.forEach(function (b) { ad[b.id] = b.ad; });
+    if (n && n.puan >= 7) L.push('NEWS2 ' + n.puan + ' (≥ 7)');
+    if (k != null && k >= 6.5) L.push('K⁺ ≥ 6,5 mmol/L');
+    B.forEach(function (b) {
+      if (b === 'news' || b === 'ivedi' || b === 'endise') return;
+      if (b === 'dolasim') { if (el.indexOf(b) >= 0) L.push('Dolaşım bozukluğu hekim tarafından işaretlenmiş (instabilite veya şok)'); return; }
+      if (b === 'elektrolit') { if (el.indexOf(b) >= 0) L.push('Elektrolit ölçütü elle işaretlenmiş (belirti veya EKG değişikliği)'); return; }
+      if (b === 'solunum' && el.indexOf(b) < 0 && !v.hiperkapni && !(ss != null && (ss <= 8 || ss >= 25)) && sp != null && sp >= 88) return;
+      L.push(ad[b]);
+    });
+    if ((OL || []).some(function (o) { return o.uyari.length && !o.deger; })) L.push('Değerlendirilmemiş kötüleşme uyarısı');
+    return L;
+  }
+  // Kararın hâlâ geçerli olup olmadığı. '' geçerli, aksi hâlde bitiş nedeni.
+  function indBitti(h, OL, simdi) {
+    var i = h.ind; if (!i) return ''; if (i.bitis) return i.bitis.neden;
+    if (simdi >= i.tekrarMs) return 'Yeniden değerlendirme süresi doldu';
+    var B = otoOlcut(h, OL), yeni = B.filter(function (b) { return i.olcut.indexOf(b) < 0; }), a = sinirAsildi(h, OL, i.sinir), n = news(hal(h, OL).vital);
+    if (yeni.length) { var o = {}; BAYRAK.forEach(function (b) { o[b.id] = b.ad; }); return 'Yeni kırmızı ölçüt: ' + yeni.map(function (b) { return o[b]; }).join('; '); }
+    if (a.length) return 'Ölçüt kötüleşti: ' + a.join(', ');
+    if (n && n.puan >= 5 && i.news != null && n.puan > i.news) return 'NEWS2 yükseldi: ' + i.news + ' → ' + n.puan;
+    return kilit(h, OL).length ? 'İndirmeye kapalı durum gelişti' : '';
+  }
+  // Devir önceliği. Devirde kırmızı olan hasta, değerleri düzelse de hekim kararı olmadan kırmızıdan çıkmaz.
+  function oncelik(h, OL, simdi) {
+    var o = { K: 3, S: 2, Y: 1, '': 0 }, bas = renk(h), son = OL && OL.length ? otoRisk(h, OL) : bas, t = o[son] > o[bas] ? son : bas; if (h.yuk && o[h.yuk.renk] > o[t]) t = h.yuk.renk;
+    if ((OL || []).some(function (x) { return x.uyari.length && !x.deger; })) t = 'K';
+    var b = h.ind ? indBitti(h, OL, simdi) : ''; return { renk: t === 'K' && h.ind && !b ? 'S' : t, oto: son, taban: t, gecerli: !!(h.ind && !b), bitti: b };
+  }
   function kapatmaGerek(h) { return (h.onceki === 'K' || h.kirmiziydi === true) && renk(h) !== 'K' && !h.cikti; }
   // Eksikler: k = kırmızı hastada gönderimi durduran kritik alan
   function eksikler(h) {
@@ -255,10 +310,19 @@ var DEVIR = (function () {
     };
     var devirAl = function (id) { var d = depo.oku('Devirler').filter(function (x) { return x.id === id; })[0]; if (!d) throw hata('Devir bulunamadı.'); return d; };
     var gorebilir = function (u, d) { if ((u.rol === 'intern' || u.rol === 'asistan') && d.gun < gunEkle(gun(ort.simdi()), -AYAR.asistanArsivGun)) throw hata('Asistanlar son ' + AYAR.asistanArsivGun + ' günü görebilir.', 'yetki'); };
-    var paket = function (d) { var c = icerik(d.id), o = d.durum === 'taslak' ? null : sonDevir(d.kat); return { devir: d, hastalar: c.hastalar, notlar: c.notlar, yapilan: c.yapilan || {}, olcum: c.olcum || [], son: !!o && o.id === d.id }; };
+    var paket = function (d) { var c = icerik(d.id), o = d.durum === 'taslak' ? null : sonDevir(d.kat); return { simdi: ort.simdi(), devir: d, hastalar: c.hastalar, notlar: c.notlar, yapilan: c.yapilan || {}, olcum: c.olcum || [], son: !!o && o.id === d.id }; };
     var izlemSay = function (d, c) { // kat kartındaki açık iş ve uyarı sayısı
       var n = 0; c.hastalar.forEach(function (h) { if (!h.cikti) (h.isler || []).forEach(function (x, i) { if (!(c.yapilan || {})[h.hid + '|' + i]) n++; }); });
-      d.acik = n; d.uyari = (c.olcum || []).filter(function (o) { return o.uyari.length && !o.deger; }).length; return d;
+      d.acik = n; d.uyari = (c.olcum || []).filter(function (o) { return o.uyari.length && !o.deger; }).length; var pn = d.puan; sayilar(d, c.hastalar, c); if (d.durum !== 'taslak' && pn !== '') d.puan = pn; return d;
+    };
+    // Araştırma ve denetim kaydı: otomatik risk, NEWS2 ve hekim önceliği her karar anında ayrı ayrı yazılır.
+    var kararYaz = function (u, d, h, OL, islem, once, sonra, x) {
+      var y = hal(h, OL), n = news(y.vital); x = x || {};
+      depo.ekle('RiskKararlari', { zaman: yerel(x.ms || ort.simdi()).slice(0, 19), devir: d.id, gun: d.gun, kat: d.kat, vardiya: d.vardiya, hasta: h.hid, oda: h.oda, bas: h.bas, islem: islem, news2: n ? n.puan : '', news2Eksik: n ? n.eksik.join(', ') : '', otoRisk: otoRisk(h, OL), otoOlcut: otoOlcut(h, OL).join(', '), oncekiOncelik: once, yeniOncelik: sonra, neden: x.neden || '', aciklama: x.aciklama || '', olcumDogrulama: x.dogrulama || '', sinirlar: (x.sinir || []).map(function (z) { return z.ad + (z.yon === 'alt' ? ' < ' : ' > ') + z.d; }).join('; '), tekrar: x.tekrarMs ? yerel(x.tekrarMs).slice(0, 16) : '', kim: u ? u.id : 'sistem', rol: u ? u.rol : '', degerler: JSON.stringify({ vital: y.vital, lab: y.lab, diyaliz: h.diyaliz === true }) });
+    };
+    // Geçerliliği biten indirmeleri kalıcı olarak kapatır; hasta yeniden kırmızı olur.
+    var indKapat = function (d, c) {
+      var n = ort.simdi(), v = false; c.hastalar.forEach(function (h) { if (h.cikti || !h.ind || h.ind.bitis) return; var OL = olc(c, h), b = indBitti(h, OL, n); if (!b) return; var ms = b.indexOf('süresi doldu') > 0 ? Math.min(n, h.ind.tekrarMs) : n; h.ind.bitis = { ms: ms, neden: b }; v = true; kararYaz(null, d, h, OL, 'otomatik geri dönüş', 'S', oncelik(h, OL, n).renk, { ms: ms, aciklama: b }); }); return v;
     };
     var acikDevir = function (u, id, hid) { // yalnızca katın son devrinde işlem yapılır
       var d = devirAl(id), o = sonDevir(d.kat); if (d.durum === 'taslak') throw hata('Devir henüz gönderilmedi.'); if (!o || o.id !== d.id) throw hata('Bu kat için daha yeni bir devir var. Kat listesinden son devri açın.');
@@ -266,10 +330,16 @@ var DEVIR = (function () {
     };
     // Sonraki devrin taslağı açılmışsa yeni bilgi oraya da işlenir.
     var taslagaIsle = function (d, hid, f) { depo.oku('Devirler').forEach(function (t) { if (t.kat !== d.kat || t.durum !== 'taslak' || t.acilis < d.gonderim) return; var c = icerik(t.id), h = c.hastalar.filter(function (x) { return x.hid === hid; })[0]; if (h) { f(h); h.oncekiNot = (h.oncekiNot || '').slice(-900); icerikYaz(t.id, c); } }); };
-    var izlemYaz = function (u, x, tur, news2, uyari, ic) { depo.ekle('Izlem', { zaman: yerel(ort.simdi()).slice(0, 19), kisi: u.id, devir: x.d.id, kat: x.d.kat, oda: x.h.oda, bas: x.h.bas, tur: tur, news2: news2, uyari: uyari, icerik: ic }); };
-    var olcumYazi = function (o) { var v = o.vital, n = news(v); return o.saat + ' ' + [n && 'NEWS2 ' + (n.eksik.length ? 'en az ' : '') + n.puan, v.ta && 'TA ' + v.ta, v.nabiz && 'nabız ' + v.nabiz, v.ss && 'solunum ' + v.ss, v.spo2 && 'SpO₂ %' + v.spo2, v.ates && 'ateş ' + v.ates, v.seker && 'şeker ' + v.seker].filter(Boolean).join(', ') + (o.deger ? '; değerlendirme: ' + o.deger.metin : ''); };
+    var kararDevir = function (id, hid) { // taslakta veya katın son devrinde
+      var d = devirAl(id); if (d.durum !== 'taslak') return acikDevir(null, id, hid); var c = icerik(id), h = c.hastalar.filter(function (x) { return x.hid === hid && !x.cikti; })[0]; if (!h) throw hata('Hasta bulunamadı.'); return { d: d, c: c, h: h };
+    };
+    var kararBitir = function (x) { x.h.sur = (x.h.sur | 0) + 1; icerikYaz(x.d.id, x.c); depo.guncelle('Devirler', x.d.id, x.d.durum === 'taslak' ? sayilar(x.d, x.c.hastalar, x.c) : izlemSay(x.d, x.c)); };
+    var izlemYaz = function (u, x, tur, news2, uyari, ic) { depo.ekle('Izlem', { zaman: yerel(ort.simdi()).slice(0, 19), kisi: u.id, devir: x.d.id, kat: x.d.kat, oda: x.h.oda, bas: x.h.bas, tur: tur, news2: news2, uyari: uyari, icerik: ic, hasta: x.h.hid, otoRisk: otoRisk(x.h, olc(x.c, x.h)), oncelik: onc(x.c, x.h).renk }); };
+    var olcumYazi = function (o) { var v = o.vital, n = news(v); return o.saat + ' ' + [n && 'NEWS2 ' + (n.eksik.length ? 'en az ' : '') + n.puan, v.ta && 'TA ' + v.ta, v.nabiz && 'nabız ' + v.nabiz, v.ss && 'solunum ' + v.ss, v.spo2 && 'SpO₂ %' + v.spo2, v.ates && 'ateş ' + v.ates, v.seker && 'şeker ' + v.seker, labYazi({ lab: o.lab || {} })].filter(Boolean).join(', ') + (o.deger ? '; değerlendirme: ' + o.deger.metin : ''); };
     var ekNot = function (h, m) { h.oncekiNot = (h.oncekiNot ? h.oncekiNot + ' | ' : '') + m; };
-    var sayilar = function (d, L) { var y = L.filter(function (h) { return !h.cikti; }); d.k = y.filter(function (h) { return renk(h) === 'K'; }).length; d.s = y.filter(function (h) { return renk(h) === 'S'; }).length; d.y = y.filter(function (h) { return renk(h) === 'Y'; }).length; d.puan = devirPuan(L); return d; };
+    var olc = function (c, h) { return (c.olcum || []).filter(function (o) { return o.hid === h.hid; }); }, onc = function (c, h) { return oncelik(h, olc(c, h), ort.simdi()); };
+    var sayilar = function (d, L, c) { c = c || { hastalar: L }; var R = L.filter(function (h) { return !h.cikti; }).map(function (h) { return onc(c, h); }), say = function (x) { return R.filter(function (y) { return y.renk === x; }).length; }; d.k = say('K'); d.s = say('S'); d.y = say('Y');
+      var T = L.filter(function (h) { return !h.cikti && h.ind && !h.ind.bitis; }).map(function (h) { return h.ind.tekrarMs; }); d.tekrar = T.length ? String(Math.min.apply(null, T)) : ''; d.puan = devirPuan(L); return d; };
     var sonDevir = function (kat) { return depo.oku('Devirler').filter(function (d) { return d.kat === kat && d.durum !== 'taslak'; }).sort(function (a, b) { return a.gonderim < b.gonderim ? 1 : -1; })[0]; };
     function oturum(t) {
       var o = t && depo.tek('Oturumlar', sha(t)); if (!o || Number(o.bitis) < ort.simdi()) throw hata('Oturum süresi doldu. Yeniden giriş yapın.', 'oturum');
@@ -310,8 +380,8 @@ var DEVIR = (function () {
         return { ben: { id: u.id, rol: u.rol, yer: u.yer, degis: u.degis } };
       },
       ozet: function (u) {
-        var D = depo.oku('Devirler');
-        return { ben: { id: u.id, rol: u.rol, yer: u.yer, degis: u.degis }, saat: saat(ort.simdi()), gun: gun(ort.simdi()), katlar: KATLAR.map(function (k) { var L = D.filter(function (d) { return d.kat === k.id; }); return { id: k.id, taslak: L.filter(function (d) { return d.durum === 'taslak'; }).sort(function (a, b) { return a.acilis < b.acilis ? 1 : -1; })[0] || null, son: L.filter(function (d) { return d.durum !== 'taslak'; }).sort(function (a, b) { return a.gonderim < b.gonderim ? 1 : -1; })[0] || null }; }) };
+        var D = depo.oku('Devirler'), simdi = ort.simdi();
+        return { ben: { id: u.id, rol: u.rol, yer: u.yer, degis: u.degis }, saat: saat(ort.simdi()), gun: gun(ort.simdi()), katlar: KATLAR.map(function (k) { var L = D.filter(function (d) { return d.kat === k.id; }); return { id: k.id, taslak: L.filter(function (d) { return d.durum === 'taslak'; }).sort(function (a, b) { return a.acilis < b.acilis ? 1 : -1; })[0] || null, son: (function (d) { if (d && Number(d.tekrar) && Number(d.tekrar) <= simdi) { var c = icerik(d.id); izlemSay(d, c); d.doldu = c.hastalar.filter(function (h) { return !h.cikti && h.ind && !h.ind.bitis && h.ind.tekrarMs <= simdi; }).length; } return d; })(L.filter(function (d) { return d.durum !== 'taslak'; }).sort(function (a, b) { return a.gonderim < b.gonderim ? 1 : -1; })[0] || null) }; }) };
       },
       ac: function (u, a) { // o gün ve vardiya için devri açar; önceki devrin hastalarını getirir
         yetki(u, ['intern', 'asistan', 'hoca', 'yonetici']);
@@ -322,13 +392,13 @@ var DEVIR = (function () {
         var o = sonDevir(a.kat), L = [];
         if (o) { var oc = icerik(o.id); L = oc.hastalar.filter(function (h) { return !h.cikti; }).map(function (h) {
           var yp = oc.yapilan || {}, OL = (oc.olcum || []).filter(function (x) { return x.hid === h.hid; }), so = OL[OL.length - 1], biten = [], kalan = h.isler.filter(function (x, i) { var y = yp[h.hid + '|' + i]; if (y) biten.push('✓ ' + y.saat + ' ' + x.is + (y.sonuc ? ': ' + y.sonuc : '')); return !y; });
-          var soK = so ? tumBayrak({ bayrak: [], vital: so.vital, ivedi: so.deger ? so.deger.metin : '' }) : [], eskiK = tumBayrak(h);
+          var soK = so ? tumBayrak({ bayrak: [], vital: so.vital, lab: so.lab || {}, diyaliz: h.diyaliz, ivedi: so.deger ? so.deger.metin : '' }) : [], eskiK = tumBayrak(h);
           var nt = oc.notlar.filter(function (n) { return n.hid === h.hid; }).map(function (n) { return n.saat + ' ' + n.metin; }).concat(OL.map(olcumYazi), biten).join(' | ');
-          return { hid: h.hid, sur: 0, oda: h.oda, bas: h.bas, yas: h.yas, yatis: h.yatis, tani: h.tani, alerji: h.alerji, bayrak: [], bayrakYok: false, renk: '', vital: { hiperkapni: h.vital.hiperkapni, bazalTa: h.vital.bazalTa }, lab: { hb0: o.gun >= gunEkle(g, -1) ? (h.lab || {}).hb || '' : '', kr0: (h.lab || {}).kr0 || '' }, plan: h.plan || '', hdn: h.hdn || '', diyaliz: h.diyaliz === true, zorHava: h.zorHava === true, oncekiVital: so ? so.vital : h.vital, oncekiLab: h.lab || {}, oncekiGun: o.gun, durum: '', haber: '', isler: kalan, eger: h.eger, yatakBasi: false, cikti: '', onceki: soK.length ? 'K' : renk(h), oncekiBayrak: eskiK.concat(soK.filter(function (x) { return eskiK.indexOf(x) < 0; }), sariBayrak(h)), oncekiNot: nt.slice(-900), guncel: false }; }); }
+          return { hid: h.hid, sur: 0, oda: h.oda, bas: h.bas, yas: h.yas, yatis: h.yatis, tani: h.tani, alerji: h.alerji, bayrak: [], bayrakYok: false, renk: '', vital: { hiperkapni: h.vital.hiperkapni, bazalTa: h.vital.bazalTa }, lab: { hb0: o.gun >= gunEkle(g, -1) ? (h.lab || {}).hb || '' : '', kr0: (h.lab || {}).kr0 || '' }, plan: h.plan || '', hdn: h.hdn || '', diyaliz: h.diyaliz === true, zorHava: h.zorHava === true, oncekiVital: so ? so.vital : h.vital, oncekiLab: h.lab || {}, oncekiGun: o.gun, durum: '', haber: '', isler: kalan, eger: h.eger, yatakBasi: false, cikti: '', onceki: soK.length && !onc(oc, h).gecerli ? 'K' : onc(oc, h).renk, oncekiInd: h.ind ? { neden: NEDEN[h.ind.neden], aciklama: h.ind.aciklama, kim: h.ind.kim, tekrar: h.ind.tekrar, bitis: indBitti(h, OL, ort.simdi()) } : null, oncekiBayrak: eskiK.concat(soK.filter(function (x) { return eskiK.indexOf(x) < 0; }), sariBayrak(h)), oncekiNot: nt.slice(-900), guncel: false }; }); }
         var d = { id: uid(), gun: g, kat: a.kat, vardiya: a.vardiya, durum: 'taslak', acan: u.id, acilis: yerel(ort.simdi()).slice(0, 19), gonderen: '', gonderenCihaz: '', alanCihaz: '', gonderim: '', zamaninda: '', gerekce: '', kirmiziYok: '', alan: '', teslim: '', tekrar: '', degerlendirme: '', eksikNot: '', k: 0, s: 0, y: 0, puan: '' };
         depo.ekle('Devirler', d); icerikYaz(d.id, { hastalar: L, notlar: [] }, true); izle(u.id, 'devir açıldı', d.id); return paket(d);
       },
-      getir: function (u, a) { var d = devirAl(a.id); gorebilir(u, d); izle(u.id, 'devri görüntüledi', d.id); return paket(d); },
+      getir: function (u, a) { var d = devirAl(a.id); gorebilir(u, d); var gc = icerik(d.id), so = d.durum === 'taslak' ? null : sonDevir(d.kat); if ((d.durum === 'taslak' || so && so.id === d.id) && indKapat(d, gc)) { icerikYaz(d.id, gc); depo.guncelle('Devirler', d.id, izlemSay(d, gc)); } izle(u.id, 'devri görüntüledi', d.id); return paket(d); },
       hasta: function (u, a) {
         yetki(u, ['intern', 'asistan', 'hoca', 'yonetici']);
         var d = devirAl(a.id); if (d.durum !== 'taslak') throw hata('Bu devir gönderilmiş; değişiklik yerine ek not yazın.');
@@ -337,17 +407,18 @@ var DEVIR = (function () {
         else if ((c.hastalar[i].sur | 0) !== h.sur) throw hata('Bu hastayı az önce başka biri güncelledi. Listeyi yenileyip yeniden açın.', 'cakisma');
         if (!h.cikti && !taramaTamam(h)) throw hata('Önce kırmızı bayrak taramasını tamamlayın.');
         if (!h.cikti && !renk(h)) throw hata('Hastanın rengini seçin: sarı veya yeşil.');
-        if (i >= 0) { h.onceki = c.hastalar[i].onceki || ''; h.oncekiBayrak = c.hastalar[i].oncekiBayrak || []; h.oncekiNot = c.hastalar[i].oncekiNot || ''; h.oncekiVital = c.hastalar[i].oncekiVital; h.oncekiLab = c.hastalar[i].oncekiLab; h.oncekiGun = c.hastalar[i].oncekiGun; h.kirmiziydi = c.hastalar[i].kirmiziydi === true || c.hastalar[i].guncel && renk(c.hastalar[i]) === 'K'; }
+        if (i >= 0) { h.onceki = c.hastalar[i].onceki || ''; h.oncekiBayrak = c.hastalar[i].oncekiBayrak || []; h.oncekiNot = c.hastalar[i].oncekiNot || ''; h.oncekiVital = c.hastalar[i].oncekiVital; h.oncekiLab = c.hastalar[i].oncekiLab; h.oncekiGun = c.hastalar[i].oncekiGun; h.oncekiInd = c.hastalar[i].oncekiInd || null; h.ind = c.hastalar[i].ind || null; h.yuk = c.hastalar[i].yuk || null; h.kirmiziydi = c.hastalar[i].kirmiziydi === true || c.hastalar[i].guncel && renk(c.hastalar[i]) === 'K'; }
         if (kapatmaGerek(h)) { // kırmızı kendiliğinden kaybolmaz; hekim gerekçeyle kapatır
           if (u.rol === 'intern') throw hata('Kırmızı işareti yalnızca hekim kapatabilir. Sorumlu asistana haber verin.', 'yetki');
+          if (renk(h) === 'Y') throw hata('Kırmızı hasta doğrudan yeşile geçirilemez. Bu devirde sarı seçin; sonraki devirde yeniden değerlendirilir.');
           if (h.kapatma.length < 10) throw hata('Bu hasta kırmızıydı. Kırmızıdan çıkarma gerekçesini yazın (ne düzeldi, kim değerlendirdi).');
-          izle(u.id, 'kırmızı işareti kapattı', d.id + ' / ' + h.oda + ': ' + h.kapatma);
+          izle(u.id, 'kırmızı işareti kapattı', d.id + ' / ' + h.oda + ': ' + h.kapatma); if (c.hastalar[i].kapatma !== h.kapatma) kararYaz(u, d, h, [], 'kırmızı ölçüt çözüldü', 'K', renk(h), { aciklama: h.kapatma });
         }
         h.sur += 1; h.yazan = u.id; h.zaman = saat(ort.simdi());
         if (i < 0) c.hastalar.push(h); else c.hastalar[i] = h;
         depo.ekle('Girdiler', { zaman: yerel(ort.simdi()).slice(0, 19), kisi: u.id, yer: YERLER[u.yer], devir: d.id, kat: d.kat, vardiya: d.vardiya, oda: h.oda, bas: h.bas, renk: h.cikti || renk(h), icerik: JSON.stringify(h).slice(0, 45000) });
-        if (renk(h) === 'K' && !h.cikti) d.kirmiziYok = '';
-        icerikYaz(d.id, c); depo.guncelle('Devirler', d.id, sayilar(d, c.hastalar)); return paket(d);
+        if (renk(h) === 'K' && !h.cikti) d.kirmiziYok = ''; indKapat(d, c);
+        icerikYaz(d.id, c); depo.guncelle('Devirler', d.id, sayilar(d, c.hastalar, c)); return paket(d);
       },
       kirmiziYok: function (u, a) {
         var d = devirAl(a.id), c = icerik(d.id); if (d.durum !== 'taslak') throw hata('Bu devir gönderilmiş.');
@@ -363,17 +434,17 @@ var DEVIR = (function () {
         var kritik = []; L.forEach(function (h) { if (renk(h) !== 'K') return; var e = eksikler(h).filter(function (x) { return x.k; }); if (e.length) kritik.push(h.oda + ' ' + h.bas + ': ' + e.map(function (x) { return x.ad; }).join(', ')); });
         var ger = metin(a.gerekce, 200); if (kritik.length && ger.length < 10) return { eksik: kritik };
         kimlikDenetle(ger);
-        if (!a.imza) return { onay: true }; imza(u, a.imza);
+        if (!a.imza) return { onay: true }; imza(u, a.imza); if (indKapat(d, c)) icerikYaz(d.id, c);
         d.durum = 'gonderildi'; d.gonderen = u.id; d.gonderenCihaz = u.cihaz; d.gonderim = yerel(n).slice(0, 19); d.gerekce = kritik.length ? ger : '';
-        izlemSay(d, c); d.zamaninda = d.gun === gun(n) && saat(n) <= AYAR[d.vardiya + 'Son'] ? '1' : '0'; depo.guncelle('Devirler', d.id, sayilar(d, c.hastalar));
-        c.hastalar.forEach(function (h) { depo.ekle('Hastalar', { devir: d.id, gun: d.gun, kat: d.kat, vardiya: d.vardiya, oda: h.oda, bas: h.bas, yas: h.yas, yatis: h.yatis, renk: h.cikti ? 'çıktı' : renk(h), bayraklar: tumBayrak(h).join(', '), sari: sariBayrak(h).join(', '), lab: labYazi(h), ivedi: h.ivedi, kapatma: h.kapatma, tani: h.tani, ta: h.vital.ta, nabiz: h.vital.nabiz, solunum: h.vital.ss, news2: (news(h.vital) || {}).puan, spo2: h.vital.spo2, ates: h.vital.ates, durum: h.durum, isler: h.isler.map(function (x) { return x.s + ' ' + x.is; }).join(' | '), eger: h.eger.map(function (x) { return x.e + ' → ' + x.y; }).join(' | '), alerji: h.alerji, haber: h.haber, cikti: h.cikti, plan: PLAN[h.plan] || '', diyalizNot: h.hdn || '', yazan: h.yazan, puan: h.cikti ? '' : hastaPuan(h), eksik: h.cikti ? '' : eksikler(h).map(function (x) { return x.ad; }).join(', ') }); });
+        izlemSay(d, c); d.zamaninda = d.gun === gun(n) && saat(n) <= AYAR[d.vardiya + 'Son'] ? '1' : '0'; depo.guncelle('Devirler', d.id, sayilar(d, c.hastalar, c));
+        c.hastalar.forEach(function (h) { depo.ekle('Hastalar', { devir: d.id, gun: d.gun, kat: d.kat, vardiya: d.vardiya, hasta: h.hid, oncelik: h.cikti ? '' : onc(c, h).renk, indirme: h.ind ? NEDEN[h.ind.neden] + (h.ind.bitis ? ' (sona erdi)' : '') : '', oda: h.oda, bas: h.bas, yas: h.yas, yatis: h.yatis, renk: h.cikti ? 'çıktı' : renk(h), bayraklar: tumBayrak(h).join(', '), sari: sariBayrak(h).join(', '), lab: labYazi(h), ivedi: h.ivedi, kapatma: h.kapatma, tani: h.tani, ta: h.vital.ta, nabiz: h.vital.nabiz, solunum: h.vital.ss, news2: (news(h.vital) || {}).puan, spo2: h.vital.spo2, ates: h.vital.ates, durum: h.durum, isler: h.isler.map(function (x) { return x.s + ' ' + x.is; }).join(' | '), eger: h.eger.map(function (x) { return x.e + ' → ' + x.y; }).join(' | '), alerji: h.alerji, haber: h.haber, cikti: h.cikti, plan: PLAN[h.plan] || '', diyalizNot: h.hdn || '', yazan: h.yazan, puan: h.cikti ? '' : hastaPuan(h), eksik: h.cikti ? '' : eksikler(h).map(function (x) { return x.ad; }).join(', ') }); });
         izle(u.id, 'devri verdi (onay)', d.id); return paket(d);
       },
       teslim: function (u, a) {
         yetki(u, ['asistan', 'hoca', 'yonetici']);
         var d = devirAl(a.id), c = icerik(d.id); if (d.durum !== 'gonderildi') throw hata('Bu devir teslim alınmaya uygun değil.');
         if (d.gonderen === u.id) throw hata('Devri veren kişi teslim alamaz; devri alan hekim kendi baş harfleriyle girmeli.');
-        var g = a.gorulen || [], kalan = c.hastalar.filter(function (h) { return !h.cikti && renk(h) === 'K' && g.indexOf(h.hid) < 0; });
+        var g = a.gorulen || [], kalan = c.hastalar.filter(function (h) { return !h.cikti && onc(c, h).renk === 'K' && g.indexOf(h.hid) < 0; });
         if (kalan.length) throw hata('Önce kırmızı hastaları görün: ' + kalan.map(function (h) { return h.oda; }).join(', '));
         if (a.degerlendirme !== 'tam' && a.degerlendirme !== 'eksik') throw hata('Devrin yeterli olup olmadığını işaretleyin.');
         var n = metin(a.eksikNot, 300); if (a.degerlendirme === 'eksik' && n.length < 5) throw hata('Neyin eksik olduğunu yazın.'); kimlikDenetle(n);
@@ -397,16 +468,49 @@ var DEVIR = (function () {
       },
       olcum: function (u, a) { // devirden sonraki vital bulgular; yeni kırmızı ölçüt hekim değerlendirene kadar uyarı verir
         yetki(u, ['intern', 'asistan', 'hoca', 'yonetici']);
-        var x = acikDevir(u, a.id, a.hid), v = vitalAl(a.vital || {}), L = x.c.olcum.filter(function (o) { return o.hid === a.hid; }), on = L.length ? L[L.length - 1].vital : x.h.vital || {}; aralik(v, {}); kimlikDenetle(v.o2);
-        if (!['ta', 'nabiz', 'ss', 'spo2', 'ates', 'seker', 'bilinc'].some(function (k) { return v[k]; })) throw hata('En az bir ölçüm girin.');
+        var x = acikDevir(u, a.id, a.hid), v = vitalAl(a.vital || {}), al = a.lab || {}, lb = {}, L = x.c.olcum.filter(function (o) { return o.hid === a.hid; }), on = L.length ? L[L.length - 1].vital : x.h.vital || {}; ['k', 'na', 'ca', 'hb', 'ph', 'laktat'].forEach(function (k) { if (al[k]) lb[k] = metin(al[k], 5); }); aralik(v, lb); kimlikDenetle(v.o2); var OL0 = L.slice();
+        if (!['ta', 'nabiz', 'ss', 'spo2', 'ates', 'seker', 'bilinc'].some(function (k) { return v[k]; }) && !Object.keys(lb).length) throw hata('En az bir ölçüm girin.');
         v.bazalTa = (x.h.vital || {}).bazalTa || ''; v.hiperkapni = (x.h.vital || {}).hiperkapni === true; v.saat = saat(ort.simdi());
         if (L.length > 39) throw hata('Bu devirde bir hasta için en çok 40 ölçüm girilebilir.');
-        var B = tumBayrak({ bayrak: [], vital: v }), eski = tumBayrak({ bayrak: x.h.bayrak || [], vital: on, lab: x.h.lab, diyaliz: x.h.diyaliz }), n = news(v), n0 = news(on), acikVar = L.some(function (o) { return o.uyari.length && !o.deger; });
+        var B = tumBayrak({ bayrak: [], vital: v, lab: lb, diyaliz: x.h.diyaliz }), eski = otoOlcut(x.h, OL0), n = news(v), n0 = news(on), acikVar = L.some(function (o) { return o.uyari.length && !o.deger; });
         var yeni = B.filter(function (b) { return eski.indexOf(b) < 0; }); if (!yeni.length && (acikVar || n && n0 && n.puan > n0.puan)) yeni = B;
+        if (!yeni.length && x.h.ind && !x.h.ind.bitis && indBitti(x.h, OL0.concat([{ vital: v, lab: lb, uyari: [], deger: null }]), ort.simdi())) yeni = B.length ? B : otoOlcut(x.h, OL0); // hekimin yazdığı sınır aşıldı
         x.c.olcum.forEach(function (o) { if (o.hid === a.hid && o.uyari.length && !o.deger && yeni.length) o.deger = { kim: '', saat: v.saat, metin: 'yerine yeni ölçüm girildi' }; });
-        x.c.olcum.push({ oid: uid(), hid: a.hid, gun: gun(ort.simdi()), saat: v.saat, kim: u.id, vital: v, uyari: yeni, deger: null });
-        var o = x.c.olcum[x.c.olcum.length - 1]; icerikYaz(x.d.id, x.c); depo.guncelle('Devirler', x.d.id, izlemSay(x.d, x.c)); izle(u.id, 'yeni vital girdi', x.d.id + ' / ' + x.h.oda); izlemYaz(u, x, 'ölçüm', n ? n.puan : '', yeni.join(', '), JSON.stringify(v));
+        x.c.olcum.push({ oid: uid(), hid: a.hid, gun: gun(ort.simdi()), saat: v.saat, kim: u.id, vital: v, lab: lb, uyari: yeni, deger: null }); indKapat(x.d, x.c);
+        var o = x.c.olcum[x.c.olcum.length - 1]; icerikYaz(x.d.id, x.c); depo.guncelle('Devirler', x.d.id, izlemSay(x.d, x.c)); izle(u.id, 'yeni vital girdi', x.d.id + ' / ' + x.h.oda); izlemYaz(u, x, 'ölçüm', n ? n.puan : '', yeni.join(', '), JSON.stringify({ vital: v, lab: lb }));
         taslagaIsle(x.d, a.hid, function (h) { ekNot(h, olcumYazi(o)); if (h.guncel) return; h.oncekiVital = v; if (B.length) { h.onceki = 'K'; h.oncekiBayrak = B.concat((h.oncekiBayrak || []).filter(function (b) { return B.indexOf(b) < 0; })); } }); return paket(x.d);
+      },
+      indir: function (u, a) { // kırmızı -> sarı: süreli, gerekçeli, yalnızca hekim
+        if (['asistan', 'hoca', 'yonetici'].indexOf(u.rol) < 0) throw hata('Önceliği yalnızca hekim düşürebilir.', 'yetki');
+        var x = kararDevir(a.id, a.hid), d = x.d, c = x.c, h = x.h, OL = olc(c, h), n = ort.simdi(), o = oncelik(h, OL, n);
+        if (d.durum === 'taslak' && !h.guncel) throw hata('Önce hastayı bu devirde değerlendirin.');
+        if (o.renk !== 'K') throw hata('Bu hastanın devir önceliği kırmızı değil.');
+        var K = kilit(h, OL); if (K.length) throw hata('Bu durum çözülmeden öncelik düşürülemez: ' + K.join('; ') + '.', 'kilit');
+        if (!Object.prototype.hasOwnProperty.call(NEDEN, a.neden)) throw hata('Gerekçe seçin.');
+        var ac = metin(a.aciklama, 300); kimlikDenetle(ac);
+        if (a.neden === 'diger' && ac.length < 10) throw hata('“Diğer” gerekçesinde açıklama zorunludur.');
+        if (a.neden === 'uzman' && u.rol === 'asistan' && ac.length < 5) throw hata('Değerlendiren uzmanı ve kararını açıklamaya yazın.');
+        if (a.dogrulama === 'bekliyor') throw hata('Ölçüm veya laboratuvar hatası şüphesinde önce doğrulayın. Sonuç gelene kadar hasta kırmızı kalır.');
+        if (a.dogrulama !== 'yok' && a.dogrulama !== 'dogrulandi') throw hata('Ölçüm hatası şüphesi sorusunu yanıtlayın.');
+        if (a.guvenli !== true) throw hata('Acil durumların bulunmadığını doğrulayın.');
+        if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(a.tekrar || '')) throw hata('Yeniden değerlendirme saatini yazın.');
+        var ms = Date.parse(gun(n) + 'T' + a.tekrar + ':00+03:00'); if (ms <= n) ms += 86400000; if (ms - n > AYAR.indirmeSaat * 3600000) throw hata('Yeniden değerlendirme en geç ' + AYAR.indirmeSaat + ' saat içinde olmalı.');
+        var S = sinirAlan(h, OL).map(function (z) { var y = sayi((a.sinir || {})[z.k + '-' + z.yon]); if (y == null) y = z.d; if (z.yon === 'alt' ? y > z.d : y < z.d) throw hata(z.ad + ' sınırı şu anki değerle çelişiyor (' + String(z.d).replace('.', ',') + ').');
+          if (z.k === 'spo2' && y < 88 || z.k === 'k' && z.yon === 'ust' && y >= 6.5) throw hata(z.ad + ' için bu sınır kabul edilmez; indirmeye kapalı aralıkta.'); if (y < z.d * 0.5 || y > z.d * 1.5) throw hata(z.ad + ' sınırını kontrol edin.'); return { k: z.k, ad: z.ad, yon: z.yon, d: y }; });
+        imza(u, a.imza); var nw = news(hal(h, OL).vital);
+        h.ind = { neden: a.neden, aciklama: ac, dogrulama: a.dogrulama, kim: u.id, rol: u.rol, gun: gun(n), saat: saat(n), ms: n, tekrar: a.tekrar, tekrarMs: ms, olcut: otoOlcut(h, OL), news: nw ? nw.puan : null, sinir: S, bitis: null };
+        kararBitir(x); izle(u.id, 'önceliği sarıya indirdi', d.id + ' / ' + h.oda + ': ' + NEDEN[a.neden] + (ac ? ', ' + ac : '') + ', yeniden ' + a.tekrar);
+        kararYaz(u, d, h, OL, 'indirme', 'K', 'S', { neden: NEDEN[a.neden], aciklama: ac, dogrulama: a.dogrulama === 'yok' ? 'şüphe yok' : 'yinelenerek doğrulandı', sinir: S, tekrarMs: ms });
+        if (d.durum !== 'taslak') taslagaIsle(d, h.hid, function (t) { ekNot(t, saat(n) + ' öncelik sarıya indirildi: ' + NEDEN[a.neden] + (ac ? ', ' + ac : '')); }); return paket(d);
+      },
+      yukselt: function (u, a) { // yükseltme herkese ve her zaman açıktır
+        yetki(u, ['intern', 'asistan', 'hoca', 'yonetici']);
+        var x = kararDevir(a.id, a.hid), d = x.d, c = x.c, h = x.h, OL = olc(c, h), n = ort.simdi(), o = oncelik(h, OL, n), y = a.renk === 'S' ? 'S' : 'K', s = { K: 3, S: 2, Y: 1, '': 0 }, ac = metin(a.aciklama, 300); kimlikDenetle(ac);
+        if (d.durum === 'taslak' && !h.guncel) throw hata('Önce hastayı bu devirde değerlendirin.');
+        if (s[y] <= s[o.renk]) throw hata('Hasta zaten bu öncelikte veya daha yüksekte.'); if (ac.length < 5) throw hata('Yükseltme nedenini kısaca yazın.');
+        if (o.gecerli) h.ind.bitis = { ms: n, neden: 'Öncelik yükseltildi: ' + ac }; h.yuk = { renk: y, kim: u.id, gun: gun(n), saat: saat(n), aciklama: ac };
+        kararBitir(x); izle(u.id, 'önceliği yükseltti', d.id + ' / ' + h.oda + ': ' + ac); kararYaz(u, d, h, OL, 'yükseltme', o.renk, y, { aciklama: ac });
+        if (d.durum !== 'taslak') taslagaIsle(d, h.hid, function (t) { ekNot(t, saat(n) + ' öncelik yükseltildi: ' + ac); if (!t.guncel && y === 'K') t.onceki = 'K'; }); return paket(d);
       },
       degerlendir: function (u, a) {
         if (u.rol === 'intern') throw hata('Uyarıyı yalnızca hekim kapatabilir. Sorumlu asistana haber verin.', 'yetki');
@@ -441,7 +545,8 @@ var DEVIR = (function () {
  });
           depo.oku('Hastalar').forEach(function (h) { if (h.gun < bas || h.gun > b || h.cikti || !h.yazan) return; var y = p(h.yazan); y.hasta++; y.hPuanT += Number(h.puan); });
         }
-        izle(u.id, 'denetimi görüntüledi'); return { izgara: izg, kisi: Object.keys(P).map(function (k) { return P[k]; }), kisiler: adlar() };
+        var KR = { indirme: 0, donus: 0, sure: 0, yukseltme: 0, neden: {} }; depo.oku('RiskKararlari').forEach(function (k) { if (k.gun < bas || k.gun > b) return; if (k.islem === 'indirme') { KR.indirme++; KR.neden[k.neden] = (KR.neden[k.neden] || 0) + 1; } else if (k.islem === 'yükseltme') KR.yukseltme++; else if (k.islem === 'otomatik geri dönüş') { KR.donus++; if (k.aciklama.indexOf('süresi doldu') > 0) KR.sure++; } });
+        izle(u.id, 'denetimi görüntüledi'); return { karar: KR, izgara: izg, kisi: Object.keys(P).map(function (k) { return P[k]; }), kisiler: adlar() };
       },
       kisiler: function (u) { yetki(u, ['yonetici']); return { liste: depo.oku('Kisiler').map(function (k) { return { id: k.id, yer: k.yer, rol: k.rol, ilk: k.ilk, son: k.son, cihaz: k.cihazlar.split(' ').length }; }).sort(function (a, b) { return a.son < b.son ? 1 : -1; }), hareket: depo.oku('Kayitlar').slice(-100).reverse() }; }
     };
@@ -463,6 +568,6 @@ var DEVIR = (function () {
       }
     };
   }
-  return { PLAN: PLAN, abh: abh, izlem: izlem, isZamani: isZamani, KATLAR: KATLAR, VARDIYA: VARDIYA, AYAR: AYAR, BAYRAK: BAYRAK, ROL: ROL, YERLER: YERLER, basTemizle: basTemizle, kur: kur, news: news, oksijen: oksijen, sayi: sayi, oab: oab, sariBayrak: sariBayrak, ivediGerek: ivediGerek, kapatmaGerek: kapatmaGerek, labYazi: labYazi, KRONIK: KRONIK, renk: renk, tumBayrak: tumBayrak, vitalBayrak: vitalBayrak, taramaTamam: taramaTamam, eksikler: eksikler, hastaPuan: hastaPuan, gun: gun, saat: saat, gunEkle: gunEkle, haftaSonu: haftaSonu, sha: sha };
+  return { NEDEN: NEDEN, hal: hal, otoRisk: otoRisk, otoOlcut: otoOlcut, kilit: kilit, sinirAlan: sinirAlan, oncelik: oncelik, PLAN: PLAN, abh: abh, izlem: izlem, isZamani: isZamani, KATLAR: KATLAR, VARDIYA: VARDIYA, AYAR: AYAR, BAYRAK: BAYRAK, ROL: ROL, YERLER: YERLER, basTemizle: basTemizle, kur: kur, news: news, oksijen: oksijen, sayi: sayi, oab: oab, sariBayrak: sariBayrak, ivediGerek: ivediGerek, kapatmaGerek: kapatmaGerek, labYazi: labYazi, KRONIK: KRONIK, renk: renk, tumBayrak: tumBayrak, vitalBayrak: vitalBayrak, taramaTamam: taramaTamam, eksikler: eksikler, hastaPuan: hastaPuan, gun: gun, saat: saat, gunEkle: gunEkle, haftaSonu: haftaSonu, sha: sha };
 })();
 if (typeof module !== 'undefined') module.exports = DEVIR;

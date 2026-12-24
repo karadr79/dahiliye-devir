@@ -62,3 +62,8 @@ BİLİMSEL BAŞVURU
 NÖBET LİSTESİ
  İşlerin tamamlanması, devirden sonraki vital bulgular ve hekim değerlendirmeleri Icerik sayfasında devirle birlikte,
  ayrıca zaman sırasıyla Izlem sayfasında saklanır. Izlem sayfası ilk kayıtta kendiliğinden oluşur.
+
+HEKİM ÖNCELİĞİ VE ARAŞTIRMA KAYDI
+ Otomatik risk (renk) ve NEWS2 hiçbir işlemde değiştirilmez. Her indirme, yükseltme ve otomatik geri dönüş RiskKararlari sayfasına yazılır.
+ Hastalar sayfasında renk = otomatik risk, news2 = standart puan, oncelik = hekim önceliğidir. Üç yaklaşım hasta sütunuyla eşleştirilir.
+ Araştırmada kullanmadan önce etik kurul ve KVKK süreci gerekir; oda ve baş harf sütunları çıkarılmalıdır.
