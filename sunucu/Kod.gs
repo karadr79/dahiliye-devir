@@ -20,16 +20,16 @@ var DEVIR = (function () {
   var BAYRAK = [
     { id: 'solunum', r: 'K', g: G1, ad: 'Solunum yetmezliği veya belirgin solunum sıkıntısı', n: 'Solunum ≤ 8 veya ≥ 25/dk; SpO₂ ≤ %91 (Ölçek 2’de < %88 ya da oksijenle ≥ %97); yardımcı kas kullanımı, hızla artan O₂ ihtiyacı, akut pulmoner ödem' },
     { id: 'havayolu', r: 'K', g: G1, ad: 'Anafilaksi veya tehdit altındaki hava yolu', n: 'Larengeal ödem, hava yolunu tehdit eden anjiyoödem, stridor' },
-    { id: 'dolasim', r: 'K', g: G1, ad: 'Dolaşım bozukluğu', n: 'Sistolik ≤ 90 veya ≥ 220 mmHg, bazale göre ≥ 40 mmHg düşüş, OAB < 65 mmHg; nabız ≤ 40 veya ≥ 131/dk; hemodinamiyi bozan bradikardi/taşikardi; akut hedef organ hasarı düşündüren hipertansiyon' },
+    { id: 'dolasim', r: 'K', g: G1, ad: 'Dolaşım bozukluğu', n: 'Sistolik ≤ 90 veya ≥ 220 mmHg, OAB < 65 mmHg; bazale göre ≥ 40 mmHg düşüşle birlikte hipoperfüzyon, bilinç değişikliği veya instabilite; nabız ≤ 40 veya ≥ 131/dk; hemodinamiyi bozan bradikardi/taşikardi; akut hedef organ hasarı düşündüren hipertansiyon' },
     { id: 'perfuzyon', r: 'K', g: G1, ad: 'Hipoperfüzyon', n: 'Laktat ≥ 4 mmol/L veya klinik hipoperfüzyonla birlikte yükselen laktat' },
     { id: 'gogus', r: 'K', g: G1, ad: 'Akut koroner sendrom düşündüren göğüs ağrısı, yüksek riskli senkop, ciddi aritmi', n: 'Yeni gelişen semptomatik aritmi dahil' },
     { id: 'pe', r: 'K', g: G1, ad: 'Akut pulmoner emboli şüphesi', n: 'Solunumsal veya hemodinamik etkilenmeyle birlikte' },
-    { id: 'kanama', r: 'K', g: G1, ad: 'Klinik olarak anlamlı aktif kanama', n: 'Hemodinamik etkilenme veya açıklanamayan hızlı Hb düşüşü dahil' },
+    { id: 'kanama', r: 'K', g: G1, ad: 'Klinik olarak anlamlı aktif kanama', n: 'Son 24 saatte Hb’de ≥ 2 g/dL düşüşe aktif kanama, kanama şüphesi veya hemodinamik bozulma eşlik ediyorsa kırmızıdır' },
     { id: 'sepsis', r: 'K', g: G2, ad: 'Sepsis şüphesi', n: 'Enfeksiyon şüphesiyle yeni organ disfonksiyonu veya hipoperfüzyon; ateş ≤ 35 °C' },
     { id: 'fn', r: 'K', g: G2, ad: 'Nötropenik ateş veya nötropenik sepsis şüphesi', n: 'Nötrofil < 500/mm³ ya da 48 saatte bu düzeye inmesi bekleniyor; tek ölçüm ≥ 38,3 °C ya da 1 saat ≥ 38,0 °C. Sepsis şüphesinde ateş beklenmez' },
     { id: 'bilinc', r: 'K', g: G2, ad: 'Yeni bilinç değişikliği, nöbet veya nörolojik defisit', n: 'Yeni konfüzyon, uykuya meyil, GKS’de bazale göre ≥ 2 puan düşüş. Kronik ve değişmeyen durum sayılmaz' },
     { id: 'idrar', r: 'K', g: G3, ad: 'Yeni gelişen anüri veya komplikasyonlu oligüri', n: 'Klinik kötüleşme ya da komplikasyon eşlik ediyorsa. Kronik anürik diyaliz hastası sayılmaz' },
-    { id: 'elektrolit', r: 'K', g: G3, ad: 'Kritik elektrolit bozukluğu', n: 'K⁺ ≤ 2,5 veya ≥ 6,0 (kronik hemodiyalizde ≥ 6,5); Na⁺ < 120 veya ≥ 160 mmol/L; düzeltilmiş Ca ≥ 14 mg/dL. EKG değişikliği, tetani, nöbet, ciddi nörolojik bulgu, kas güçsüzlüğü veya hemodinamik bozulma varsa sayıya bakılmaz' },
+    { id: 'elektrolit', r: 'K', g: G3, ad: 'Kritik elektrolit bozukluğu', n: 'K⁺ ≤ 2,5 veya ≥ 6,0 (kronik hemodiyalizde ≥ 6,5); Na⁺ < 120 veya ≥ 160 mmol/L; düzeltilmiş Ca ≥ 14 mg/dL. EKG değişikliği, belirgin kas güçsüzlüğü, tetani, nöbet, ciddi nörolojik belirtili akut Na⁺ bozukluğu, ciddi belirtili hiperkalsemi veya hemodinamik bozulma varsa sayıya bakılmaz' },
     { id: 'asidoz', r: 'K', g: G3, ad: 'Ağır metabolik asidoz', n: 'pH ≤ 7,20 veya hızla derinleşen asidoz' },
     { id: 'nefro', r: 'K', g: G3, ad: 'Nefrolojik acil / acil diyaliz endikasyonu', n: 'Refrakter hiperkalemi veya asidoz, dirençli pulmoner ödem, üremik ensefalopati veya perikardit' },
     { id: 'seker', r: 'K', g: G3, ad: 'Ciddi hipoglisemi, DKA veya HHD şüphesi', n: 'Şeker < 54 mg/dL, bilinç değişikliği, tekrarlayan veya dirençli hipoglisemi' },
@@ -49,7 +49,8 @@ var DEVIR = (function () {
     { id: 's_news', r: 'S', oto: true, ivedi: true, g: G4, ad: 'NEWS2 toplamı 5-6', n: '' },
     { id: 's_khd', r: 'S', oto: true, ivedi: true, g: G3, ad: 'Kronik hemodiyalizde K⁺ 6,0-6,4 mmol/L', n: '' },
     { id: 's_seker', r: 'S', oto: true, g: G3, ad: 'Hipoglisemi (54-69 mg/dL): protokolü hemen başlatın', n: '' },
-    { id: 's_hb', r: 'S', oto: true, g: G1, ad: 'Hb’de ≥ 2 g/dL düşüş: ayrıca değerlendirin', n: '' },
+    { id: 's_ta', r: 'S', oto: true, g: G1, ad: 'Sistolik TA’da bazale göre ≥ 40 mmHg düşüş', n: 'Ölçümü yineleyerek doğrulayın. Hipoperfüzyon, bilinç değişikliği veya hemodinamik instabilite varsa hasta kırmızıdır; “dolaşım bozukluğu” ölçütünü işaretleyin.' },
+    { id: 's_hb', r: 'S', oto: true, g: G1, ad: 'Son 24 saatte Hb’de ≥ 2 g/dL düşüş', n: 'Hemodilüsyon ve örnekleme hatasını dışlayın. Aktif kanama, kanama şüphesi veya hemodinamik bozulma varsa hasta kırmızıdır; “aktif kanama” ölçütünü işaretleyin.' },
     { id: 's_elek', r: 'S', g: G3, ad: 'Yakın izlem gerektiren elektrolit bozukluğu', n: 'K⁺ > 2,5 ve < 3,0 ya da 5,5-5,9; Na⁺ 120-124 veya 150-159 mmol/L; düzeltilmiş Ca 12 - < 14 mg/dL; asemptomatik belirgin hipokalsemi' },
     { id: 's_ates', r: 'S', g: G2, ad: 'Ateş veya titreme, organ disfonksiyonu yok', n: 'Ateş ≥ 38,0 °C' },
     { id: 's_idrar', r: 'S', g: G3, ad: 'İzole oligüri', n: 'En az 6 saattir < 0,5 mL/kg/saat; akut böbrek hasarı açısından erken uyarıdır' },
@@ -126,7 +127,8 @@ var DEVIR = (function () {
     var v = h.vital || {}, l = h.lab || {}, b = [], ss = sayi(v.ss), sp = sayi(v.spo2), ta = sayi(v.ta), bz = sayi(v.bazalTa), nb = sayi(v.nabiz), at = sayi(v.ates), sk = sayi(v.seker), m = oab(v);
     var k = sayi(l.k), na = sayi(l.na), ca = sayi(l.ca), ph = sayi(l.ph), lk = sayi(l.laktat), hb = sayi(l.hb), hb0 = sayi(l.hb0), hd = h.diyaliz === true, ek = function (x) { if (b.indexOf(x) < 0) b.push(x); };
     if (ss != null && (ss <= 8 || ss >= 25) || sp != null && (v.hiperkapni ? sp < 88 || sp >= 97 && oksijen(v) : sp <= 91)) ek('solunum');
-    if (ta != null && (ta <= 90 || ta >= 220 || bz != null && bz - ta >= 40) || m != null && m < 65 || nb != null && (nb <= 40 || nb >= 131)) ek('dolasim');
+    if (ta != null && (ta <= 90 || ta >= 220) || m != null && m < 65 || nb != null && (nb <= 40 || nb >= 131)) ek('dolasim');
+    if (ta != null && bz != null && bz - ta >= 40) ek('s_ta');
     if (v.bilinc && v.bilinc !== 'Uyanık' && v.bilinc !== KRONIK) ek('bilinc');
     if (at != null && at <= 35) ek('sepsis'); else if (at != null && at >= 38) ek('s_ates');
     if (sk != null && sk < 54) ek('seker'); else if (sk != null && sk < 70) ek('s_seker');
@@ -290,7 +292,7 @@ var DEVIR = (function () {
         var o = sonDevir(a.kat), L = [];
         if (o) { var oc = icerik(o.id); L = oc.hastalar.filter(function (h) { return !h.cikti; }).map(function (h) {
           var nt = oc.notlar.filter(function (n) { return n.hid === h.hid; }).map(function (n) { return n.saat + ' ' + n.metin; }).join(' | ');
-          return { hid: h.hid, sur: 0, oda: h.oda, bas: h.bas, yas: h.yas, yatis: h.yatis, tani: h.tani, alerji: h.alerji, bayrak: [], bayrakYok: false, renk: '', vital: { hiperkapni: h.vital.hiperkapni, bazalTa: h.vital.bazalTa }, lab: { hb0: (h.lab || {}).hb || '' }, diyaliz: h.diyaliz === true, zorHava: h.zorHava === true, oncekiVital: h.vital, oncekiLab: h.lab || {}, oncekiGun: o.gun, durum: '', haber: '', isler: h.isler, eger: h.eger, yatakBasi: false, cikti: '', onceki: renk(h), oncekiBayrak: tumBayrak(h).concat(sariBayrak(h)), oncekiNot: nt.slice(0, 600), guncel: false }; }); }
+          return { hid: h.hid, sur: 0, oda: h.oda, bas: h.bas, yas: h.yas, yatis: h.yatis, tani: h.tani, alerji: h.alerji, bayrak: [], bayrakYok: false, renk: '', vital: { hiperkapni: h.vital.hiperkapni, bazalTa: h.vital.bazalTa }, lab: { hb0: o.gun >= gunEkle(g, -1) ? (h.lab || {}).hb || '' : '' }, diyaliz: h.diyaliz === true, zorHava: h.zorHava === true, oncekiVital: h.vital, oncekiLab: h.lab || {}, oncekiGun: o.gun, durum: '', haber: '', isler: h.isler, eger: h.eger, yatakBasi: false, cikti: '', onceki: renk(h), oncekiBayrak: tumBayrak(h).concat(sariBayrak(h)), oncekiNot: nt.slice(0, 600), guncel: false }; }); }
         var d = { id: uid(), gun: g, kat: a.kat, vardiya: a.vardiya, durum: 'taslak', acan: u.id, acilis: yerel(ort.simdi()).slice(0, 19), gonderen: '', gonderenCihaz: '', alanCihaz: '', gonderim: '', zamaninda: '', gerekce: '', kirmiziYok: '', alan: '', teslim: '', tekrar: '', degerlendirme: '', eksikNot: '', k: 0, s: 0, y: 0, puan: '' };
         depo.ekle('Devirler', d); icerikYaz(d.id, { hastalar: L, notlar: [] }, true); izle(u.id, 'devir açıldı', d.id); return paket(d);
       },
