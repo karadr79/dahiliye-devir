@@ -91,3 +91,14 @@ t=Date.parse('2027-01-13T04:30:00Z');const j2=ok(G('DD','3',c2)).jeton;const g2=
 y=ok(G('EK','diger',cy,{yonetici:true,sifre:'YoneticiSinama1'})).jeton;}
 const L=ok({islem:'kisiler',jeton:y});as(!/ozet|tuz/.test(JSON.stringify(L)));as(L.hareket.some(h=>h.islem==='giriş'));as(!JSON.stringify(dp.T).includes('yeni-ekip'));
 console.log('tüm sınamalar geçti, giriş kaydı:',dp.oku('Kayitlar').filter(k=>k.islem==='giriş').length);
+/* Güvenlik ve veri bütünlüğü gerilemeleri (sürüm 19) */
+{let t=Date.parse('2026-12-24T14:00:00Z');const dp=B(),m=D.kur(dp,{simdi:()=>t,rast:R,tur:50}),q=r=>m.istek(r),g=m.ilkKurulum('ekip-sinama'),yab=R(),bil=R();
+const G=o=>({islem:'giris',bas:'AK',yer:'2',rol:'asistan',cihaz:bil,...o});as(q(G({sifre:'ekip-sinama'})).tamam);
+for(const x of['constructor','toString','__proto__']){as(/Görev/.test(q(G({rol:x})).hata),'rol '+x);as(/yer/.test(q(G({yer:x})).hata),'yer '+x)}
+let j=q(G()).jeton;as(/Kat ve vardiya/.test(q({islem:'ac',jeton:j,kat:'2',vardiya:'constructor'}).hata));
+for(let i=0;i<12;i++)q({islem:'giris',yonetici:true,bas:'XX',yer:'2',cihaz:yab,sifre:'yanlis'+i});
+as(/15 dakika/.test(q({islem:'giris',yonetici:true,bas:'XX',yer:'2',cihaz:yab,sifre:g}).hata),'yabancı cihaz kilitlenmeli');
+as(q({islem:'giris',yonetici:true,bas:'EK',yer:'diger',cihaz:bil,sifre:g}).tamam,'tanınan cihaz dışarıdan kilitlenememeli');
+for(let i=0;i<10;i++)q({islem:'giris',yonetici:true,bas:'EK',yer:'diger',cihaz:bil,sifre:'yanlis'+i});
+as(/15 dakika/.test(q({islem:'giris',yonetici:true,bas:'EK',yer:'diger',cihaz:bil,sifre:g}).hata),'tanınan cihaz kendi denemeleriyle kilitlenmeli');
+const h=q({islem:'giris',yer:{},rol:'asistan',bas:{},cihaz:bil});as(!h.tamam&&h.ayrinti===undefined);console.log('güvenlik sınamaları geçti')}

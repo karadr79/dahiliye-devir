@@ -11,7 +11,7 @@ var TABLO = {
   Cihazlar: ['id', 'ilk'],
   Oturumlar: ['id', 'kullanici', 'rol', 'yer', 'cihaz', 'degis', 'bitis'],
   Girdiler: ['zaman', 'kisi', 'yer', 'devir', 'kat', 'vardiya', 'oda', 'bas', 'renk', 'icerik'],
-  Devirler: ['id', 'gun', 'kat', 'vardiya', 'durum', 'acan', 'acilis', 'gonderen', 'gonderenCihaz', 'gonderim', 'zamaninda', 'gerekce', 'kirmiziYok', 'alan', 'alanCihaz', 'teslim', 'tekrar', 'degerlendirme', 'eksikNot', 'k', 's', 'y', 'puan', 'acik', 'uyari', 'tekrar'],
+  Devirler: ['id', 'gun', 'kat', 'vardiya', 'durum', 'acan', 'acilis', 'gonderen', 'gonderenCihaz', 'gonderim', 'zamaninda', 'gerekce', 'kirmiziYok', 'alan', 'alanCihaz', 'teslim', 'tekrar', 'degerlendirme', 'eksikNot', 'k', 's', 'y', 'puan', 'acik', 'uyari', 'sonraki'],
   Icerik: ['id', 'j1', 'j2', 'j3'],
   Hastalar: ['devir', 'gun', 'kat', 'vardiya', 'oda', 'bas', 'yas', 'yatis', 'renk', 'bayraklar', 'tani', 'ta', 'nabiz', 'solunum', 'news2', 'spo2', 'ates', 'durum', 'isler', 'eger', 'alerji', 'haber', 'cikti', 'yazan', 'puan', 'eksik', 'sari', 'lab', 'ivedi', 'kapatma', 'plan', 'diyalizNot', 'hasta', 'oncelik', 'indirme'],
   Izlem: ['zaman', 'kisi', 'devir', 'kat', 'oda', 'bas', 'tur', 'news2', 'uyari', 'icerik', 'hasta', 'otoRisk', 'oncelik'],
@@ -48,14 +48,14 @@ function genislet_(s, t) {
   var n = TABLO[t].length; if (s.getMaxColumns() < n) s.insertColumnsAfter(s.getMaxColumns(), n - s.getMaxColumns());
   if (s.getLastColumn() < n) s.getRange(1, 1, 1, n).setValues([TABLO[t]]).setFontWeight('bold');
 }
-function motor_() { return DEVIR.kur(depo_(), { simdi: function () { return Date.now(); }, rast: function () { return DEVIR.sha(Utilities.getUuid() + Utilities.getUuid()); } }); }
+function motor_() { return DEVIR.kur(depo_(), { simdi: function () { return Date.now(); }, gunluk: function (h) { console.error(String(h && h.message)); }, rast: function () { return DEVIR.sha(Utilities.getUuid() + Utilities.getUuid()); } }); }
 function doPost(e) {
   var r, s, kilit = null;
   try {
-    r = JSON.parse(e.postData.contents); var m = motor_();
+    if (e.postData.contents.length > 400000) throw new Error('buyuk'); r = JSON.parse(e.postData.contents); var m = motor_();
     if (m.yaziyorMu(r.islem)) { kilit = LockService.getScriptLock(); if (!kilit.tryLock(20000)) throw new Error('yogun'); }
     s = m.istek(r); SpreadsheetApp.flush();
-  } catch (x) { s = { tamam: false, kod: 'ic', hata: x.message === 'yogun' ? 'Sunucu yoğun, yeniden deneyin.' : 'Sunucu hatası.' }; }
+  } catch (x) { s = { tamam: false, kod: 'ic', hata: x.message === 'yogun' ? 'Sunucu yoğun, yeniden deneyin.' : x.message === 'buyuk' ? 'Gönderilen kayıt çok büyük.' : 'Sunucu hatası.' }; }
   finally { if (kilit) kilit.releaseLock(); }
   return ContentService.createTextOutput(JSON.stringify(s)).setMimeType(ContentService.MimeType.JSON);
 }
