@@ -293,13 +293,15 @@ var DEVIR = (function () {
     // Hatalı denemeler tanınan cihazda o cihaza, tanınmayan cihazlarda ortak sayaca yazılır: dışarıdan yapılan denemeler ekibi ve yöneticiyi kilitleyemez.
     var sifreDene = function (id, p, ch) {
       var y = ayar(id), n = ort.simdi(), sk = ch && depo.tek('Cihazlar', ch) ? 'sayac-' + id + '-' + ch : id, S = sk === id ? y : ayar(sk) || { id: sk, ozet: '', tuz: '', degis: '', hatali: '0', kilit: '0' }; if (!y) throw hata('Şifre henüz belirlenmemiş.', 'giris');
-      if (Number(S.kilit) > n) throw hata('Çok sayıda hatalı deneme yapıldı. 15 dakika sonra yeniden deneyin.', 'giris');
+      // tanınan cihazların yönetici denemelerine ayrıca ortak bir üst sınır (30) uygulanır
+      var T = sk !== id && id === 'yonetici' ? ayar('sayac-yonetici-tum') || { id: 'sayac-yonetici-tum', ozet: '', tuz: '', degis: '', hatali: '0', kilit: '0' } : null;
+      if (Number(S.kilit) > n || T && Number(T.kilit) > n) throw hata('Çok sayıda hatalı deneme yapıldı. 15 dakika sonra yeniden deneyin.', 'giris');
       if (!p) throw hata(id === 'ekip' ? 'Bu cihazdan ilk giriş: ekip şifresini yazın.' : 'Yönetici şifresini yazın.', 'sifreGerek');
       if (sifreOzet(String(p), y.tuz) !== y.ozet) {
         S.hatali = String(Number(S.hatali) + 1); if (Number(S.hatali) >= 10) { S.kilit = String(n + 900000); S.hatali = '0'; }
-        ayarYaz(S); izle('?', 'hatalı şifre: ' + id); throw hata('Şifre yanlış.', 'sifreGerek');
+        ayarYaz(S); if (T) { T.hatali = String(Number(T.hatali) + 1); if (Number(T.hatali) >= 30) { T.kilit = String(n + 900000); T.hatali = '0'; } ayarYaz(T); } izle('?', 'hatalı şifre: ' + id); throw hata('Şifre yanlış.', 'sifreGerek');
       }
-      if (S.hatali !== '0') { S.hatali = '0'; ayarYaz(S); }
+      if (S.hatali !== '0') { S.hatali = '0'; ayarYaz(S); } if (T && T.hatali !== '0') { T.hatali = '0'; ayarYaz(T); }
       return y;
     };
     var imza = function (u, x) { var b = String(x || '').toLocaleUpperCase('tr').replace(/[^A-ZÇĞİÖŞÜ0-9]/g, ''); if (b !== u.id && b !== u.id.replace(/\d+$/, '')) throw hata(b ? 'Onay için kendi baş harflerinizi yazın. Şu an ' + u.id + ' olarak giriş yapılmış; siz değilseniz çıkış yapıp kendi adınızla girin.' : 'Onaylamak için baş harflerinizi yazın.', 'imza'); };
@@ -342,7 +344,8 @@ var DEVIR = (function () {
     var olc = function (c, h) { return (c.olcum || []).filter(function (o) { return o.hid === h.hid; }); }, onc = function (c, h) { return oncelik(h, olc(c, h), ort.simdi()); };
     var sayilar = function (d, L, c) { c = c || { hastalar: L }; var R = L.filter(function (h) { return !h.cikti; }).map(function (h) { return onc(c, h); }), say = function (x) { return R.filter(function (y) { return y.renk === x; }).length; }; d.k = say('K'); d.s = say('S'); d.y = say('Y');
       var T = L.filter(function (h) { return !h.cikti && h.ind && !h.ind.bitis; }).map(function (h) { return h.ind.tekrarMs; }); d.sonraki = T.length ? String(Math.min.apply(null, T)) : ''; d.puan = devirPuan(L); return d; };
-    var sonDevir = function (kat) { return depo.oku('Devirler').filter(function (d) { return d.kat === kat && d.durum !== 'taslak'; }).sort(function (a, b) { return a.gonderim < b.gonderim ? 1 : -1; })[0]; };
+    var devirSira = function (d) { return d.gun + (d.vardiya === 'sabah' ? '0' : '1') + (d.gonderim || ''); }, // önce devrin günü ve vardiyası, sonra gönderim saati
+      sonDevir = function (kat) { return depo.oku('Devirler').filter(function (d) { return d.kat === kat && d.durum !== 'taslak'; }).sort(function (a, b) { return devirSira(a) < devirSira(b) ? 1 : -1; })[0]; };
     function oturum(t) {
       var o = t && depo.tek('Oturumlar', sha(t)); if (!o || Number(o.bitis) < ort.simdi()) throw hata('Oturum süresi doldu. Yeniden giriş yapın.', 'oturum');
       return { id: o.kullanici, rol: o.rol, yer: o.yer, cihaz: o.cihaz, degis: o.degis };
@@ -354,7 +357,7 @@ var DEVIR = (function () {
         if (String(a.cihaz || '').length < 24) throw hata('Cihaz tanınamadı; sayfayı yenileyin.');
         var ch = sha(String(a.cihaz)).slice(0, 24), degis = '0';
         // Ekip şifresi her cihazda bir kez sorulur. Yönetici şifresi her girişte sorulur.
-        if (yon) degis = sifreDene('yonetici', a.sifre, ch).degis;
+        if (yon) { degis = sifreDene('yonetici', a.sifre, ch).degis; if (!depo.tek('Cihazlar', ch)) depo.ekle('Cihazlar', { id: ch, ilk: yerel(n).slice(0, 19) }); }
         else if (!depo.tek('Cihazlar', ch)) { sifreDene('ekip', a.sifre); depo.ekle('Cihazlar', { id: ch, ilk: yerel(n).slice(0, 19) }); }
         var t = depo.oku('Kisiler'), L = t.filter(function (k) { return k.bas === bas && (k.rol === 'yonetici') === yon; }), k = null;
         if (yon) k = L[0]; else if (a.kisi && a.kisi !== 'yeni') { k = L.filter(function (x) { return x.id === a.kisi; })[0]; if (!k) throw hata('Kişi bulunamadı.'); }
@@ -377,7 +380,7 @@ var DEVIR = (function () {
         var diger = ayar(a.hangi === 'ekip' ? 'yonetici' : 'ekip'); if (diger && sifreOzet(p, diger.tuz) === diger.ozet) throw hata('Ekip ve yönetici şifreleri farklı olmalı.');
         if (u.degis === '1' && a.hangi === 'yonetici' && sifreOzet(p, ayar('yonetici').tuz) === ayar('yonetici').ozet) throw hata('Geçici şifreden farklı bir şifre seçin.');
         sifreYaz(a.hangi, p); izle(u.id, 'şifre değişti: ' + a.hangi);
-        if (a.hangi === 'ekip') { depo.temizle('Cihazlar', function () { return true; }); depo.temizle('Oturumlar', function (o) { return o.rol !== 'yonetici'; }); }
+        if (a.hangi === 'ekip') { depo.temizle('Cihazlar', function (x) { return x.id !== u.cihaz; }); depo.temizle('Oturumlar', function (o) { return o.rol !== 'yonetici'; }); }
         else { depo.temizle('Oturumlar', function (o) { return o.rol === 'yonetici' && o.id !== sha(a.jeton); }); var o = depo.tek('Oturumlar', sha(a.jeton)); o.degis = '0'; depo.guncelle('Oturumlar', o.id, o); u.degis = '0'; }
         return { ben: { id: u.id, rol: u.rol, yer: u.yer, degis: u.degis } };
       },
@@ -403,10 +406,11 @@ var DEVIR = (function () {
       getir: function (u, a) { var d = devirAl(a.id); gorebilir(u, d); var gc = icerik(d.id), so = d.durum === 'taslak' ? null : sonDevir(d.kat); if ((d.durum === 'taslak' || so && so.id === d.id) && indKapat(d, gc)) { icerikYaz(d.id, gc); depo.guncelle('Devirler', d.id, izlemSay(d, gc)); } izle(u.id, 'devri görüntüledi', d.id); return paket(d); },
       hasta: function (u, a) {
         yetki(u, ['intern', 'asistan', 'hoca', 'yonetici']);
-        var d = devirAl(a.id); if (d.durum !== 'taslak') throw hata('Bu devir gönderilmiş; değişiklik yerine ek not yazın.');
+        var d = devirAl(a.id); if (d.durum !== 'taslak') throw hata('Bu devir gönderilmiş; değişiklik yerine ek not yazın.'); gorebilir(u, d);
         var h = temizle(a.hasta, d.kat), c = icerik(d.id), i = -1; c.hastalar.forEach(function (x, j) { if (x.hid === h.hid) i = j; });
         if (i < 0) { h.hid = uid(); if (c.hastalar.some(function (x) { return !x.cikti && x.oda === h.oda && x.bas === h.bas; })) throw hata('Bu oda ve baş harflerle bir hasta zaten listede.'); }
         else if ((c.hastalar[i].sur | 0) !== h.sur) throw hata('Bu hastayı az önce başka biri güncelledi. Listeyi yenileyip yeniden açın.', 'cakisma');
+        if (h.cikti && i >= 0 && !c.hastalar[i].cikti && u.rol === 'intern' && (c.hastalar[i].kirmiziydi === true || onc(c, c.hastalar[i]).oto === 'K' || renk(c.hastalar[i]) === 'K')) throw hata('Kritik (kırmızı kodlu) hastayı listeden yalnızca hekim çıkarabilir. Sorumlu asistana haber verin.', 'yetki');
         if (!h.cikti && !taramaTamam(h)) throw hata('Önce kırmızı bayrak taramasını tamamlayın.');
         if (!h.cikti && !renk(h)) throw hata('Hastanın rengini seçin: sarı veya yeşil.');
         if (i >= 0) { h.onceki = c.hastalar[i].onceki || ''; h.oncekiBayrak = c.hastalar[i].oncekiBayrak || []; h.oncekiNot = c.hastalar[i].oncekiNot || ''; h.oncekiVital = c.hastalar[i].oncekiVital; h.oncekiLab = c.hastalar[i].oncekiLab; h.oncekiGun = c.hastalar[i].oncekiGun; h.oncekiInd = c.hastalar[i].oncekiInd || null; h.ind = c.hastalar[i].ind || null; h.yuk = c.hastalar[i].yuk || null; h.kirmiziydi = c.hastalar[i].kirmiziydi === true || c.hastalar[i].guncel && renk(c.hastalar[i]) === 'K'; }
@@ -423,13 +427,14 @@ var DEVIR = (function () {
         icerikYaz(d.id, c); depo.guncelle('Devirler', d.id, sayilar(d, c.hastalar, c)); return paket(d);
       },
       kirmiziYok: function (u, a) {
-        var d = devirAl(a.id), c = icerik(d.id); if (d.durum !== 'taslak') throw hata('Bu devir gönderilmiş.');
+        yetki(u, ['intern', 'asistan', 'hoca', 'yonetici']); var d = devirAl(a.id); gorebilir(u, d); var c = icerik(d.id); if (d.durum !== 'taslak') throw hata('Bu devir gönderilmiş.');
         if (c.hastalar.some(function (h) { return !h.cikti && renk(h) === 'K'; })) throw hata('Listede kırmızı hasta var.');
         d.kirmiziYok = u.id; depo.guncelle('Devirler', d.id, d); izle(u.id, 'kırmızı hasta yok beyanı', d.id); return paket(d);
       },
       gonder: function (u, a) {
         yetki(u, ['asistan', 'hoca', 'yonetici']);
-        var d = devirAl(a.id), c = icerik(d.id), n = ort.simdi(); if (d.durum !== 'taslak') throw hata('Bu devir zaten gönderilmiş.');
+        var d = devirAl(a.id), c = icerik(d.id), n = ort.simdi(); if (d.durum !== 'taslak') throw hata('Bu devir zaten gönderilmiş.'); gorebilir(u, d);
+        var sn = sonDevir(d.kat); if (sn && sn.gun + (sn.vardiya === 'sabah' ? '0' : '1') > d.gun + (d.vardiya === 'sabah' ? '0' : '1')) throw hata('Bu taslak eski (' + d.gun + '). Kat için daha yeni bir devir gönderilmiş; yeni taslak açın.');
         var L = c.hastalar.filter(function (h) { return !h.cikti; }), bekleyen = L.filter(function (h) { return !h.guncel; });
         if (bekleyen.length) throw hata('Güncellenmemiş hasta var: ' + bekleyen.map(function (h) { return h.oda; }).join(', '));
         if (!L.some(function (h) { return renk(h) === 'K'; }) && !d.kirmiziYok) throw hata('Kırmızı hasta ekleyin veya “kırmızı hasta yok” beyanını verin.');
@@ -484,7 +489,7 @@ var DEVIR = (function () {
       },
       indir: function (u, a) { // kırmızı -> sarı: süreli, gerekçeli, yalnızca hekim
         if (['asistan', 'hoca', 'yonetici'].indexOf(u.rol) < 0) throw hata('Önceliği yalnızca hekim düşürebilir.', 'yetki');
-        var x = kararDevir(a.id, a.hid), d = x.d, c = x.c, h = x.h, OL = olc(c, h), n = ort.simdi(), o = oncelik(h, OL, n);
+        var x = kararDevir(a.id, a.hid); gorebilir(u, x.d); var d = x.d, c = x.c, h = x.h, OL = olc(c, h), n = ort.simdi(), o = oncelik(h, OL, n);
         if (d.durum === 'taslak' && !h.guncel) throw hata('Önce hastayı bu devirde değerlendirin.');
         if (o.renk !== 'K') throw hata('Bu hastanın devir önceliği kırmızı değil.');
         var K = kilit(h, OL); if (K.length) throw hata('Bu durum çözülmeden öncelik düşürülemez: ' + K.join('; ') + '.', 'kilit');
@@ -507,7 +512,7 @@ var DEVIR = (function () {
       },
       yukselt: function (u, a) { // yükseltme herkese ve her zaman açıktır
         yetki(u, ['intern', 'asistan', 'hoca', 'yonetici']);
-        var x = kararDevir(a.id, a.hid), d = x.d, c = x.c, h = x.h, OL = olc(c, h), n = ort.simdi(), o = oncelik(h, OL, n), y = a.renk === 'S' ? 'S' : 'K', s = { K: 3, S: 2, Y: 1, '': 0 }, ac = metin(a.aciklama, 300); kimlikDenetle(ac);
+        var x = kararDevir(a.id, a.hid); gorebilir(u, x.d); var d = x.d, c = x.c, h = x.h, OL = olc(c, h), n = ort.simdi(), o = oncelik(h, OL, n), y = a.renk === 'S' ? 'S' : 'K', s = { K: 3, S: 2, Y: 1, '': 0 }, ac = metin(a.aciklama, 300); kimlikDenetle(ac);
         if (d.durum === 'taslak' && !h.guncel) throw hata('Önce hastayı bu devirde değerlendirin.');
         if (s[y] <= s[o.renk]) throw hata('Hasta zaten bu öncelikte veya daha yüksekte.'); if (ac.length < 5) throw hata('Yükseltme nedenini kısaca yazın.');
         if (o.gecerli) h.ind.bitis = { ms: n, neden: 'Öncelik yükseltildi: ' + ac }; h.yuk = { renk: y, kim: u.id, gun: gun(n), saat: saat(n), aciklama: ac };

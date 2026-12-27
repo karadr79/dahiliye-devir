@@ -102,3 +102,19 @@ as(q({islem:'giris',yonetici:true,bas:'EK',yer:'diger',cihaz:bil,sifre:g}).tamam
 for(let i=0;i<10;i++)q({islem:'giris',yonetici:true,bas:'EK',yer:'diger',cihaz:bil,sifre:'yanlis'+i});
 as(/15 dakika/.test(q({islem:'giris',yonetici:true,bas:'EK',yer:'diger',cihaz:bil,sifre:g}).hata),'tanınan cihaz kendi denemeleriyle kilitlenmeli');
 const h=q({islem:'giris',yer:{},rol:'asistan',bas:{},cihaz:bil});as(!h.tamam&&h.ayrinti===undefined);console.log('güvenlik sınamaları geçti')}
+/* Bağımsız inceleme bulguları (sürüm 19) */
+{let t=Date.parse('2026-12-14T14:00:00Z');const dp=B(),m=D.kur(dp,{simdi:()=>t,rast:R,tur:50}),q=r=>m.istek(r),g=m.ilkKurulum('ekip-sinama');const ci=[R(),R(),R()];
+const G=(bas,c,rol)=>q({islem:'giris',bas,yer:'2',rol,cihaz:c,sifre:'ekip-sinama'}).jeton;let a=G('AK',ci[0],'asistan'),i=G('IN',ci[1],'intern');
+const H=o=>({oda:'301',bas:'A.K.',yas:'60',tani:'Pnömoni',alerji:'Yok',vital:{ta:'120/70',nabiz:'80',ss:'16',spo2:'97',o2:'Oda havası',ates:'36,8',bilinc:'Uyanık'},isler:[],eger:[{e:'Ateş',y:'Gör'}],bayrakYok:true,renk:'Y',...o});
+const eski=q({islem:'ac',jeton:a,kat:'2',vardiya:'aksam'}).devir.id;as(q({islem:'hasta',jeton:a,id:eski,hasta:H()}).tamam);as(q({islem:'kirmiziYok',jeton:a,id:eski}).tamam);
+t+=8*864e5;a=G('AK',ci[0],'asistan');i=G('IN',ci[1],'intern');as(/son 7 gün|günü görebilir/.test(q({islem:'kirmiziYok',jeton:i,id:eski}).hata),'eski taslak yan yoldan açılmamalı');
+const h0=G('HO',ci[2],'hoca');dp.oku('Devirler').forEach(d=>{if(d.id===eski)dp.guncelle('Devirler',d.id,{...d})});
+// yeni devir gönderildikten sonra eski taslak gönderilemez
+dp.ekle('Devirler',{...dp.oku('Devirler')[0],id:'yeni',gun:'2026-12-22',vardiya:'sabah',durum:'gonderildi',gonderim:'2026-12-22T08:00:00'});dp.ekle('Icerik',{id:'yeni',j1:JSON.stringify({hastalar:[],notlar:[]}),j2:'',j3:''});
+as(/daha yeni bir devir/.test(q({islem:'gonder',jeton:h0,id:eski,imza:'HO'}).hata),'eski taslak güncel devrin yerine geçmemeli');
+// intern kritik hastayı listeden çıkaramaz, hekim çıkarabilir
+dp.temizle('Devirler',()=>true);const y=q({islem:'ac',jeton:a,kat:'2',vardiya:'aksam'}).devir.id;let s=q({islem:'hasta',jeton:a,id:y,hasta:H({bayrakYok:false,vital:{ta:'70/40',nabiz:'130',ss:'30',spo2:'84',o2:'Oda havası',ates:'36,8',bilinc:'Uyanık'}})});as(s.tamam,s.hata);as.equal(Number(s.devir.k),1);
+const h=s.hastalar[0];as(/yalnızca hekim/.test(q({islem:'hasta',jeton:i,id:y,hasta:{...h,cikti:'Taburcu'}}).hata));as(q({islem:'hasta',jeton:a,id:y,hasta:{...h,cikti:'Taburcu'}}).tamam);
+// yönetici kendi cihazından girdikten sonra dışarıdan kilitlenemez; çok cihazla deneme sınırı aşılamaz
+const yc=R();as(q({islem:'giris',yonetici:true,bas:'EK',yer:'2',cihaz:yc,sifre:g}).tamam);const yb=R();for(let k=0;k<11;k++)q({islem:'giris',yonetici:true,bas:'X',yer:'2',cihaz:yb,sifre:'y'+k});as(q({islem:'giris',yonetici:true,bas:'EK',yer:'2',cihaz:yc,sifre:g}).tamam,'yönetici dışarıdan kilitlenmemeli');
+let n=0;for(let c=0;c<20;c++){const x=R();G('ZZ',x,'asistan');for(let k=0;k<10;k++)if(/yanlış/.test(q({islem:'giris',yonetici:true,bas:'X',yer:'2',cihaz:x,sifre:'y'+k}).hata))n++}as(n<=30,'toplam deneme '+n);console.log('bağımsız inceleme sınamaları geçti')}
