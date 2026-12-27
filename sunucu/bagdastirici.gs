@@ -7,7 +7,7 @@
 var EKIP_SIFRESI = '';
 var TABLO = {
   Ayarlar: ['id', 'ozet', 'tuz', 'degis', 'hatali', 'kilit'],
-  Kisiler: ['id', 'bas', 'yer', 'rol', 'ilk', 'son', 'cihazlar'],
+  Kisiler: ['id', 'bas', 'yer', 'rol', 'ilk', 'son', 'cihazlar', 'durum', 'pinOzet', 'pinTuz', 'pinHatali', 'pinKilit', 'pinIzin'],
   Cihazlar: ['id', 'ilk'],
   Oturumlar: ['id', 'kullanici', 'rol', 'yer', 'cihaz', 'degis', 'bitis'],
   Girdiler: ['zaman', 'kisi', 'yer', 'devir', 'kat', 'vardiya', 'oda', 'bas', 'renk', 'icerik'],
@@ -22,7 +22,7 @@ function kitap_() { return SpreadsheetApp.openById(PropertiesService.getScriptPr
 function depo_() {
   var ss = kitap_(), bellek = {}, yaprak = {}, son = {}, KUCUK = { Ayarlar: 1, Kisiler: 1, Cihazlar: 1, Oturumlar: 1, Devirler: 1 };
   // Hız için her tablo istek başına en çok bir kez okunur; yazılanlar bellekte de güncellenir.
-  var sf = function (t) { if (!yaprak[t]) { yaprak[t] = ss.getSheetByName(t); if (!yaprak[t]) { yaprak[t] = ss.insertSheet(t); yaprak[t].getRange(1, 1, 1, TABLO[t].length).setValues([TABLO[t]]).setFontWeight('bold'); yaprak[t].setFrozenRows(1); } else if (t === 'Hastalar' || t === 'Izlem') genislet_(yaprak[t], t); } return yaprak[t]; };
+  var sf = function (t) { if (!yaprak[t]) { yaprak[t] = ss.getSheetByName(t); if (!yaprak[t]) { yaprak[t] = ss.insertSheet(t); yaprak[t].getRange(1, 1, 1, TABLO[t].length).setValues([TABLO[t]]).setFontWeight('bold'); yaprak[t].setFrozenRows(1); } else if (t === 'Hastalar' || t === 'Izlem' || t === 'Kisiler') genislet_(yaprak[t], t); } return yaprak[t]; };
   var sonSatir = function (t) { return son[t] || (son[t] = Math.max(1, sf(t).getLastRow())); };
   // Hücreler metin biçimindedir: "=" ile başlayan yazı formüle, "3-1" tarihe dönüşmez.
   var dizi = function (t, o) { return TABLO[t].map(function (k) { return o[k] == null ? '' : String(o[k]); }); };

@@ -33,6 +33,14 @@ C. GİRİŞ VE ONAY
  Kayıt       : her giriş "Kayitlar", her hasta girişi "Girdiler" sayfasında ayrı satır olarak saklanır.
  Baş harfler beyana dayanır; kimliği kesin kanıtlamaz.
 
+KİŞİSEL GİRİŞ (yönetici açınca)
+ İlk giriş    : ekip şifresi + baş harfler + görev + kişinin kendi belirlediği 6 rakamlı PIN.
+ Sonraki giriş: baş harfler + PIN. Yeni bir cihazda ekip şifresi de bir kez sorulur.
+ PIN unutulursa: uygulaması açık bir asistan veya öğretim üyesi "PIN sıfırla" sayfasından sıfırlar;
+               kişi bir saat içinde yeni PIN'ini belirler. Sıfırlayan kişi "Kayitlar" sayfasına yazılır.
+ Görev        : ilk girişte seçilir, sonra yalnızca yönetici değiştirir.
+ Yönetici şifresi unutulursa: Apps Script'te "sifreYenile" işlevi çalıştırılır.
+
 DIŞA AKTARMA
  Devir ekranında her hasta ve tüm kat için PDF ve Word düğmeleri vardır. Dosya cihazda üretilir;
  kimin aldığı "Kayitlar" sayfasına yazılır. Onaylanmamış devir "TASLAK" ibaresiyle çıkar.
